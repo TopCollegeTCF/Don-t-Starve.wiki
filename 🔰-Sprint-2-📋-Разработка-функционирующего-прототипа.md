@@ -28,7 +28,7 @@
 
 ---
 
-## 🎨 **Команда Assets & Graphics (2-3 человека)**
+## 🎨 **Команда Assets & Graphics**
 
 <details>
 <summary><strong>📁 Развернуть задание для команды Graphics</strong></summary>
