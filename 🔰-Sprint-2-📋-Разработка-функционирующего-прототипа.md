@@ -990,3 +990,624 @@ window.EffectsManager = {
 - Используйте `console.log` с меткой команды: `console.log("[Graphics] Tree shaking enabled")`
 - Тестируйте на большом мире (2400x1800) - проверьте, что камера не вылетает
 - При возникновении ошибок - проверьте порядок подключения скриптов в HTML
+
+</details>
+
+
+> [!NOTE]
+> Обновлено 13.04.2026
+
+![Версия](https://img.shields.io/badge/версия-0.0.7-brightgreen)
+![js](https://img.shields.io/badge/javascript-yellow)
+![canvas](https://img.shields.io/badge/canvas-API-cyan)
+![assets](https://img.shields.io/badge/assets-PNG-orange)
+![audio](https://img.shields.io/badge/audio-MP3-blue)
+
+
+---
+
+<details> <summary><strong>📁 Часть 7: Выявление проблем </strong></summary>
+
+## 🎯 **Цель этапа**
+
+
+---
+
+## 📁 **Общая структура проекта после этапа**
+
+
+---
+
+## 🎨 **Команда Assets & Graphics (2-3 человека)**
+
+<details>
+<summary><strong>📁 Развернуть задание для команды Graphics</strong></summary>
+
+### **Задача 1:**
+
+Нужно создать новый скрипт в папке graphics и назвать его camera.js, после необходимо поместить код в скрипт и проверить ссылки в html файле.
+
+```javascript
+// Камера
+window.GameCamera = {
+    x: 0,
+    y: 0,
+    targetX: 0,
+    targetY: 0,
+    width: 800,
+    height: 600,
+    
+    init: function() {
+        this.reset();
+    },
+    
+    worldToScreen: function(worldX, worldY) {
+        return {
+            x: worldX - this.x,
+            y: worldY - this.y
+        };
+    }
+};
+
+```
+
+---
+
+### **Задача 2: **
+
+Нужно добавить эти два метода в camera.js середину скрипта, эти методы позволяют контролировать правильно камеру
+
+```javascript
+    reset: function() {
+        if(GameState && GameState.player) {
+            this.x = GameState.player.x - this.width / 2;
+            this.y = GameState.player.y - this.height / 2;
+            this.targetX = this.x;
+            this.targetY = this.y;
+        }
+    },
+    
+    update: function(playerX, playerY, delta) {
+        this.targetX = playerX - this.width / 2;
+        this.targetY = playerY - this.height / 2;
+        
+        this.targetX = Math.max(0, Math.min(GameConfig.WORLD_WIDTH - this.width, this.targetX));
+        this.targetY = Math.max(0, Math.min(GameConfig.WORLD_HEIGHT - this.height, this.targetY));
+        
+        this.x += (this.targetX - this.x) * GameConfig.CAMERA_SMOOTH;
+        this.y += (this.targetY - this.y) * GameConfig.CAMERA_SMOOTH;
+    },
+```
+
+---
+
+### **Задача 3: **
+
+Вначале файла renderer.js после определения переменной канваса (ctx) - определите камеру
+
+```javascript
+    camera: null,
+```
+
+После этого инициализируйте ее в методе init и добавьте в аргументы этого метода.
+
+```javascript
+    this.camera = camera;
+```
+
+Откройте файл renderer.js и после инициализации вставьте этот метод - он отвечает за синхронизацию координат между камерой и миром.
+
+```javascript
+    worldToScreen: function(worldX, worldY) {
+        return this.camera.worldToScreen(worldX, worldY);
+    },
+```
+
+
+
+---
+
+### **Задача 4: **
+
+Обновите полностью `assets.js`
+
+```javascript
+function helloGraphics() {
+    console.log("🎨 Graphics & Assets ready");
+}
+
+window.AssetLoader = {
+    images: {},
+    loadedCount: 0,
+    totalImages: 0,
+    onComplete: null,
+    
+    registerImage: function(name, path) {
+        this.totalImages++;
+        const img = new Image();
+        img.onload = () => {
+            this.loadedCount++;
+            console.log(`✅ Loaded: ${name} (${this.loadedCount}/${this.totalImages})`);
+            if(this.loadedCount === this.totalImages && this.onComplete) {
+                console.log("🎉 All assets loaded!");
+                this.onComplete();
+            }
+        };
+        img.onerror = () => {
+            console.error(`❌ Failed to load: ${name} from ${path}`);
+            this.loadedCount++;
+            if(this.loadedCount === this.totalImages && this.onComplete) {
+                this.onComplete();
+            }
+        };
+        img.src = path;
+        this.images[name] = img;
+    },
+    
+    loadAll: function(imagesList, callback) {
+        this.onComplete = callback;
+        const names = Object.keys(imagesList);
+        this.totalImages = names.length;
+        this.loadedCount = 0;
+        
+        if(this.totalImages === 0 && callback) {
+            callback();
+            return;
+        }
+        
+        for(let i = 0; i < names.length; i++) {
+            const name = names[i];
+            const path = imagesList[name];
+            this.registerImage(name, path);
+        }
+    },
+    
+    getImage: function(name) {
+        return this.images[name] || null;
+    }
+};
+
+helloGraphics();
+```
+
+
+</details>
+
+---
+
+## 🎼 **Команда Sound & Effects**
+
+<details>
+<summary><strong>📁 Развернуть задание для команды Sound</strong></summary>
+
+### **Задача 1: **
+
+Убедитесь что конфигурация config.js сейчас выглядит именно так, если чего то не хватает - добавьте!
+
+```javascript
+// Добавить в конец файла config.js
+window.GameConfig = {
+    WORLD_WIDTH: 2400,
+    WORLD_HEIGHT: 1800,
+    CAMERA_SMOOTH: 0.1,
+    images: {
+        player: 'assets/images/player.png',
+        enemy: 'assets/images/enemy.png',
+        tree: 'assets/images/tree.png',
+        berry: 'assets/images/berry.png',
+        ground: 'assets/images/ground.png',
+        heart: 'assets/images/berry.png', // временно используем ягоду для сердца
+        meat: 'assets/images/berry.png',  // временно используем ягоду для мяса
+        button: 'assets/images/button.png'
+    },
+    sounds: {
+        click: 'assets/sounds/click.mp3',
+        gather: 'assets/sounds/gather.mp3',
+        hit: 'assets/sounds/hit.mp3',
+        ambient: 'assets/sounds/ambient.mp3',
+        gameover: 'assets/sounds/gameover.mp3'
+    }
+};
+
+// Загружаем изображения из GameConfig
+window.addEventListener('DOMContentLoaded', () => {
+    // Загрузка изображений из конфига
+    if(window.GameConfig && window.GameConfig.images && window.AssetLoader) {
+        console.log("🖼️ Loading images from config:", Object.keys(GameConfig.images));
+        AssetLoader.loadAll(GameConfig.images, () => {
+            console.log("✅ All images loaded successfully!");
+        });
+    }
+});
+
+```
+
+
+---
+
+
+### **Задача 2:**
+
+Убедитесь что конфигурация balance.js сейчас выглядит именно так, если чего то не хватает - добавьте!
+
+```javascript
+// Баланс игры
+window.GameBalance = {
+    // Игрок
+    PLAYER_SPEED: 180,
+    PLAYER_DAMAGE: 14,
+    PLAYER_MAX_HP: 100,
+    PLAYER_MAX_HUNGER: 100,
+    
+    // Враги
+    ENEMY_SPEED: 70,
+    ENEMY_DAMAGE: 8,
+    ENEMY_BASE_HP: 45,
+    
+    // Ресурсы
+    GATHER_RADIUS: 55,
+    ATTACK_RADIUS: 60,
+    GATHER_WOOD_AMOUNT: 6,
+    GATHER_BERRY_AMOUNT: 4,
+    BERRY_HUNGER_RESTORE: 6,
+    
+    // Мир
+    HUNGER_DRAIN_RATE: 0.18,
+    DAY_DURATION: 30, // секунд
+    ENEMY_SPAWN_DELAY: 12, // секунд
+    MAX_ENEMIES: 12
+};
+
+console.log("⚖️ Balance loaded");
+```
+
+
+---
+
+
+
+</details>
+
+---
+
+## 🎮 **Команда Game State & UI **
+
+<details>
+<summary><strong>📁 Развернуть задание для команды State & UI</strong></summary>
+
+### **Задача 1: **
+Сейчас возникает ошибка из за недостающего метода, определите его исходя из логов в консоле.
+
+```javascript
+ getTreesInRange: function(x, y, radius) {
+        return this.trees.filter(tree => 
+            Math.hypot(tree.x - x, tree.y - y) < radius && tree.wood > 0
+        );
+    },
+```
+Так же не хватает метода на автосбор ягод - добавьте по аналогии.
+
+```javascript
+ getBerriesInRange: function(x, y, radius) {
+        return this.berries.filter(berry => 
+            Math.hypot(berry.x - x, berry.y - y) < radius && berry.count > 0
+        );
+    },
+```
+---
+
+### **Задача 2: **
+
+
+---
+
+### **Задача 3: **
+
+
+---
+
+### **Задача 4: **
+
+
+</details>
+
+---
+
+## 🤖 **Команда AI & Logic **
+
+<details>
+<summary><strong>📁 Развернуть задание для команды AI & Logic</strong></summary>
+
+### **Задача 1: **
+
+Зайдите в файл `ai.js` уберите все дубликаты функций и объявлений при этом нужно что бы остался новый вариант!
+
+---
+
+### **Задача 2: **
+
+Свяжитесь с командой State&UI и убедите их добавить недостающие методы в код state.js, пример кода скиньте в чат дискуссии - общий или отдельный.
+
+```javascript
+ // ДОБАВИТЬ эти методы
+    getTrees: function() {
+        return this.world.trees;
+    },
+    
+    getBerries: function() {
+        return this.world.berries;
+    }
+```
+
+
+---
+
+### **Задача 3:l**
+
+
+</details>
+
+---
+
+## 🔰 **Команда Core Mechanics **
+
+<details>
+<summary><strong>📁 Развернуть задание для команды Core</strong></summary>
+
+### **Задача 1**
+
+Убедитесь что ваш метод render (глобальный отрисовщик) имеет такую структуру - проверки и последовательные вызовы, если ваш метод отличается замените его на эту версию!
+
+```javascript
+ render: function() {
+        if(!GameRenderer.ctx || !GameState) return;
+        
+        const ctx = GameRenderer.ctx;
+        
+        // Очистка и фон
+        GameRenderer.drawGround();
+        
+        // Деревья
+        for(let tree of GameState.world.trees) {
+            GameRenderer.drawTree(tree.x, tree.y);
+        }
+        
+        // Ягоды
+        for(let berry of GameState.world.berries) {
+            GameRenderer.drawBerry(berry.x, berry.y, berry.count);
+        }
+        
+        // Враги
+        for(let enemy of GameState.enemies) {
+            GameRenderer.drawEnemy(enemy.x, enemy.y, enemy.hp, enemy.maxHp, enemy.type);
+        }
+        
+        // Игрок
+        GameRenderer.drawPlayer(GameState.player.x, GameState.player.y, GameState.player.hp);
+        
+        // Эффекты
+        if(window.EffectsManager && GameCamera) {
+            EffectsManager.draw(ctx, GameCamera);
+        }
+        
+        // UI
+        if(window.drawUIPanel) {
+            drawUIPanel(ctx, 
+                GameState.player.hp, 
+                GameState.player.hunger, 
+                GameState.player.wood, 
+                GameState.day
+            );
+        }
+        
+        if(window.drawUIButtons) {
+            drawUIButtons(ctx);
+        }
+        
+        if(window.drawMinimap && GameCamera) {
+            drawMinimap(ctx, GameCamera);
+        }
+        
+        // Game Over экран
+        if(!GameState.gameActive) {
+            ctx.fillStyle = "rgba(0,0,0,0.8)";
+            ctx.fillRect(0, 0, 800, 600);
+            ctx.fillStyle = "#ff6666";
+            ctx.font = "bold 32px monospace";
+            ctx.fillText("GAME OVER", 310, 300);
+            ctx.font = "14px monospace";
+            ctx.fillStyle = "#fff";
+            ctx.fillText("Press RESTART or R", 340, 360);
+        }
+    }
+```
+
+---
+
+### **Задача 2: **
+В скрипте ui.js найдите эти две строчки если они есть - добавьте проверку или просто замените их на эту условную конструкцию
+
+```javascript
+    if(window.GameRenderer) {
+        GameRenderer.drawUIcon('heart', 10, 12, health);
+        GameRenderer.drawUIcon('meat', 100, 12, hunger);
+    }
+```
+
+Свяжитесь с командой Graphics и через дискуссии в общем или отдельном чате передайте им метод `drawUIcon` для вставки в скрипт `renderer.js` - уточните что метод необходимо поместить среди прочих уже имеющихся и обязательно проверить запятые после каждого кроме последнего.
+
+```javascript
+drawUIcon: function(iconName, x, y, value) {
+        const img = AssetLoader.getImage(iconName);
+        if(img && img.complete) {
+            this.ctx.drawImage(img, x, y, 28, 28);
+        } else {
+            this.ctx.fillStyle = iconName === 'heart' ? "#ff3366" : "#ffaa33";
+            this.ctx.fillRect(x, y, 28, 28);
+        }
+        this.ctx.fillStyle = "white";
+        this.ctx.font = "bold 18px monospace";
+        this.ctx.fillText(Math.floor(value), x + 35, y + 22);
+    }
+```
+
+---
+
+### **Задача 3: **
+
+После переменной `player` в самом начале `state.js` добавьте новую переменную `world` - это настройки мира. После этого удалите обычные `trees` и `berries` которые находятся чуть ниже, они не должны дублироваться - теперь мы должны перед обращением к деревьям и ягодам глобально обращаться сперва к миру (world).
+
+```javascript
+world: {
+        trees: [],
+        berries: [],
+        width: GameConfig.WORLD_WIDTH,
+        height: GameConfig.WORLD_HEIGHT
+    },
+```
+Перед функцией `reset` добавьте новую функцию - это генерация нашего мира!
+
+```javascript
+generateWorld: function() {
+        this.world.trees = [];
+        this.world.berries = [];
+        
+        // Генерация деревьев кластерами
+        const treeClusters = 12;
+        for(let c = 0; c < treeClusters; c++) {
+            const centerX = 200 + Math.random() * (GameConfig.WORLD_WIDTH - 400);
+            const centerY = 150 + Math.random() * (GameConfig.WORLD_HEIGHT - 300);
+            const clusterSize = 4 + Math.floor(Math.random() * 6);
+            
+            for(let i = 0; i < clusterSize; i++) {
+                const angle = Math.random() * Math.PI * 2;
+                const radius = 40 + Math.random() * 70;
+                this.world.trees.push({
+                    x: Math.max(50, Math.min(GameConfig.WORLD_WIDTH - 50, centerX + Math.cos(angle) * radius)),
+                    y: Math.max(50, Math.min(GameConfig.WORLD_HEIGHT - 50, centerY + Math.sin(angle) * radius)),
+                    wood: 12 + Math.floor(Math.random() * 10)
+                });
+            }
+        }
+        
+        // Генерация ягод
+        const berryClusters = 8;
+        for(let c = 0; c < berryClusters; c++) {
+            const centerX = 150 + Math.random() * (GameConfig.WORLD_WIDTH - 300);
+            const centerY = 100 + Math.random() * (GameConfig.WORLD_HEIGHT - 200);
+            const clusterSize = 3 + Math.floor(Math.random() * 4);
+            
+            for(let i = 0; i < clusterSize; i++) {
+                const angle = Math.random() * Math.PI * 2;
+                const radius = 30 + Math.random() * 50;
+                this.world.berries.push({
+                    x: Math.max(40, Math.min(GameConfig.WORLD_WIDTH - 40, centerX + Math.cos(angle) * radius)),
+                    y: Math.max(40, Math.min(GameConfig.WORLD_HEIGHT - 40, centerY + Math.sin(angle) * radius)),
+                    count: 6 + Math.floor(Math.random() * 8)
+                });
+            }
+        }
+        
+    },
+
+
+Саму функцию `reset` замените полностью!
+
+```javascript
+reset: function() {
+        this.gameActive = true;
+        this.player = {
+            x: GameConfig.WORLD_WIDTH / 2,
+            y: GameConfig.WORLD_HEIGHT / 2,
+            hp: 100,
+            hunger: 100,
+            wood: 0,
+            targetX: null,
+            targetY: null
+        };
+        this.day = 1;
+        this.dayTimer = 0;
+        this.spawnTimer = 0;
+        this.generateWorld();
+        this.enemies = [];
+        
+        // Создаем начальных врагов
+        for(let i = 0; i < 6; i++) {
+            this.spawnEnemy();
+        }
+    },
+```
+
+```
+
+</details>
+
+---
+
+## 💼 **Команда Integration & QA **
+
+<details>
+<summary><strong>📁 Развернуть задание для команды QA</strong></summary>
+
+### **Задача 1:**
+
+Проверьте работе команды State&UI - после их правок в консоле сохранятся ошибки - это из за того что деревья и ягоды стали принадлежать миру, следует обозначить команде цель добавлять `world` перед обращением к этим переменным, но не делать это за них.
+
+```javascript
+getTreesInRange: function(x, y, radius) {
+        return this.world.trees.filter(tree => 
+            Math.hypot(tree.x - x, tree.y - y) < radius && tree.wood > 0
+        );
+    },
+
+    getBerriesInRange: function(x, y, radius) {
+        return this.world.berries.filter(berry => 
+            Math.hypot(berry.x - x, berry.y - y) < radius && berry.count > 0
+        );
+    },
+```
+
+После этого сообщить команде Core о том что в `core.js` при обращении к `GameState.trees` и `GameState.berries` требуется также обращаться прежде к `world` объекту в котором они теперь находятся.
+
+---
+
+### **Задача 2: **
+
+По тому же принципу нужно передать команде state&ui информацию о том что нужно добавить новый метод в `state.js`, но передача должна состояться через общий или отдельный чат в дискуссиях!
+
+```javascript
+createEnemyBehavior: function(type, x, y) {
+        switch(type) {
+            case 'patrol':
+                return {
+                    patrolPoints: [
+                        { x: x - 100 + Math.random() * 200, y: y - 100 + Math.random() * 200 },
+                        { x: x - 100 + Math.random() * 200, y: y - 100 + Math.random() * 200 },
+                        { x: x - 100 + Math.random() * 200, y: y - 100 + Math.random() * 200 }
+                    ],
+                    currentPatrolIndex: 0
+                };
+            case 'guard':
+                return {
+                    guardPoint: { x: x, y: y, radius: 80 }
+                };
+            case 'wander':
+                return {
+                    wanderAngle: Math.random() * Math.PI * 2,
+                    wanderTimer: 0
+                };
+            default:
+                return {};
+        }
+    },
+```
+
+
+
+</details>
+
+---
+
+
+
+
