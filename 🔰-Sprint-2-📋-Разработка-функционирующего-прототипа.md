@@ -1603,11 +1603,2371 @@ createEnemyBehavior: function(type, x, y) {
 ```
 
 
+</details>
+
+
+
+</details>
+
+
+![divider](https://user-images.githubusercontent.com/73097560/115834477-dbab4500-a447-11eb-908a-139a6edaec5c.gif)
+
+
+> [!NOTE]
+> Обновлено 15.04.2026
+
+![Версия](https://img.shields.io/badge/версия-0.0.8-brightgreen)
+![js](https://img.shields.io/badge/javascript-yellow)
+![canvas](https://img.shields.io/badge/canvas-API-cyan)
+![assets](https://img.shields.io/badge/assets-PNG-orange)
+![audio](https://img.shields.io/badge/audio-MP3-blue)
+
+
+<details> <summary><strong>📁 Часть 8: Переход на классовую структуру </strong></summary>
+
+
+## 🎯 **Цель этапа**
+
+Создать полностью рабочую версию прототипа исходя из концепта классовой структуры. Меняем функции на методы, инициализацию на конструктор, объекты на классы и делаем глобальный доступ.
+
+## 📁 **Общая структура проекта после этапа**
+
+```
+Don-t-Starve/
+├── index.html
+├── assets/
+│   ├── images/
+│   │   ├── player.png, enemy.png, tree.png, berry.png
+│   │   ├── ground.png, heart.png, meat.png, button.png
+│   └── audio/sounds/
+│       ├── click.mp3, gather.mp3, hit.mp3
+│       └── ambient.mp3, gameover.mp3
+└── js/
+    ├── config/
+    │   ├── config.js
+    │   └── balance.js
+    ├── state/
+    │   └── state.js
+    ├── graphics/
+    │   ├── assets.js
+    │   ├── camera.js
+    │   └── renderer.js
+    ├── audio/
+    │   ├── sound.js
+    │   └── effects.js
+    ├── ui/
+    │   └── input.js
+    ├── core/
+    │   ├── ai.js
+    │   └── core.js
+    ├── main.js
+    └── tests/
+        └── qa.js
+```
+
+---
+
+## 🎨 **Команда Assets & Graphics (2-3 человека)**
+
+<details>
+<summary><strong>📁 Развернуть задание для команды Graphics</strong></summary>
+
+### **Задача 1: Создание файла assets.js (загрузчик изображений)**
+
+**Шаг 1 - Создайте пустой класс с конструктором:**
+```javascript
+// js/graphics/assets.js
+class AssetLoader {
+    constructor() {
+        // Хранилище загруженных изображений (ключ -> изображение)
+        this.images = new Map();
+        // Счетчик загруженных файлов
+        this.loadedCount = 0;
+        // Общее количество файлов для загрузки
+        this.totalImages = 0;
+        // Функция, которая вызовется после загрузки всех файлов
+        this.onComplete = null;
+    }
+}
+
+// Создаем глобальный экземпляр класса
+window.assetLoader = new AssetLoader();
+```
+
+**Как это работает:** 
+- `Map()` - специальный объект для хранения пар ключ-значение
+- `loadedCount` - считает сколько картинок уже загружено
+- `totalImages` - сколько всего нужно загрузить
+- `onComplete` - колбэк функция, которая выполнится когда всё загрузится
+
+---
+
+**Шаг 2 - Добавьте метод loadAll:**
+```javascript
+// Добавьте этот метод ВНУТРЬ класса AssetLoader
+loadAll(imagesList, callback) {
+    // Сохраняем функцию, которую нужно вызвать по завершению
+    this.onComplete = callback;
+    
+    // Преобразуем объект в массив пар [ключ, значение]
+    const entries = Object.entries(imagesList);
+    
+    // Устанавливаем общее количество изображений
+    this.totalImages = entries.length;
+    
+    // Сбрасываем счетчик загруженных
+    this.loadedCount = 0;
+    
+    // Запускаем загрузку каждого изображения
+    for (let i = 0; i < entries.length; i++) {
+        const name = entries[i][0];  // например: 'player'
+        const path = entries[i][1];  // например: 'assets/images/player.png'
+        this.loadImage(name, path);
+    }
+}
+```
+
+**Как это работает:**
+- `Object.entries()` превращает объект `{player: "path", enemy: "path"}` в массив `[["player","path"], ["enemy","path"]]`
+- Для каждой пары вызывается `loadImage`
+- После загрузки всех изображений выполнится `callback`
+
+---
+
+**Шаг 3 - Добавьте метод loadImage:**
+```javascript
+// Добавьте этот метод ВНУТРЬ класса AssetLoader
+loadImage(name, path) {
+    // Создаем новый объект Image
+    const img = new Image();
+    
+    // Сохраняем ссылку на this (потому что внутри onload this будет другим)
+    const self = this;
+    
+    // Что делать когда изображение загрузится
+    img.onload = function() {
+        // Сохраняем изображение в Map под именем name
+        self.images.set(name, img);
+        // Увеличиваем счетчик
+        self.loadedCount++;
+        console.log(`✅ Loaded: ${name} (${self.loadedCount}/${self.totalImages})`);
+        
+        // Если все загрузились - вызываем колбэк
+        if (self.loadedCount === self.totalImages && self.onComplete) {
+            console.log("🎉 All assets loaded!");
+            self.onComplete();
+        }
+    };
+    
+    // Что делать если ошибка загрузки
+    img.onerror = function() {
+        console.error(`❌ Failed to load: ${name} from ${path}`);
+        self.loadedCount++;
+        if (self.loadedCount === self.totalImages && self.onComplete) {
+            self.onComplete();
+        }
+    };
+    
+    // Запускаем загрузку
+    img.src = path;
+}
+```
+
+**Как это работает:**
+- `new Image()` создает HTML элемент изображения
+- `img.onload` - событие, которое сработает когда картинка загрузится
+- `self.images.set(name, img)` - сохраняет картинку в коллекцию
+- `img.src = path` - начинает загрузку по указанному пути
+
+---
+
+**Шаг 4 - Добавьте метод getImage:**
+```javascript
+// Добавьте этот метод ВНУТРЬ класса AssetLoader
+getImage(name) {
+    // Возвращает изображение по имени или null если не найдено
+    return this.images.get(name) || null;
+}
+```
+
+**Как это работает:**
+- `this.images.get(name)` - достает изображение из Map по ключу
+- `|| null` - если ничего не найдено, вернет null
+
+---
+
+**Структура методов assets.js после всех шагов:**
+```javascript
+// js/graphics/assets.js
+class AssetLoader {
+    constructor() {
+        
+    }
+    
+    loadAll(imagesList, callback) {
+        
+    }
+    
+    loadImage(name, path) {
+        
+    }
+    
+    getImage(name) {
+       
+    }
+}
+
+window.assetLoader = new AssetLoader();
+
+```
+
+---
+
+### **Задача 2: Создание файла camera.js (камера)**
+
+**Шаг 1 - Создайте класс GameCamera:**
+```javascript
+// js/graphics/camera.js
+class GameCamera {
+    constructor() {
+        // Текущая позиция камеры
+        this.x = 0;
+        this.y = 0;
+        // Целевая позиция (куда камера стремится)
+        this.targetX = 0;
+        this.targetY = 0;
+        // Размер экрана
+        this.width = 800;
+        this.height = 600;
+    }
+}
+```
+
+**Как это работает:**
+- Камера "следит" за игроком
+- `x, y` - текущие координаты левого верхнего угла камеры
+- `targetX, targetY` - куда камера должна переместиться
+
+---
+
+**Шаг 2 - Добавьте метод reset:**
+```javascript
+// Добавьте в класс GameCamera
+reset(playerX, playerY) {
+    // Центрируем камеру на игроке
+    this.x = playerX - this.width / 2;
+    this.y = playerY - this.height / 2;
+    this.targetX = this.x;
+    this.targetY = this.y;
+    this.clamp();
+}
+```
+
+**Как это работает:**
+- Вычитаем половину экрана, чтобы игрок был по центру
+- `clamp()` ограничивает камеру границами мира
+
+---
+
+**Шаг 3 - Добавьте метод clamp:**
+```javascript
+// Добавьте в класс GameCamera
+clamp() {
+    // Не даем камере выйти за границы мира
+    this.targetX = Math.max(0, Math.min(window.gameConfig.WORLD_WIDTH - this.width, this.targetX));
+    this.targetY = Math.max(0, Math.min(window.gameConfig.WORLD_HEIGHT - this.height, this.targetY));
+}
+```
+
+**Как это работает:**
+- `Math.max(0, value)` - не дает стать меньше 0
+- `Math.min(limit, value)` - не дает стать больше предела
+
+---
+
+**Шаг 4 - Добавьте метод update:**
+```javascript
+// Добавьте в класс GameCamera
+update(playerX, playerY, delta) {
+    // Куда должна смотреть камера
+    this.targetX = playerX - this.width / 2;
+    this.targetY = playerY - this.height / 2;
+    
+    // Ограничиваем границами
+    this.clamp();
+    
+    // Плавно перемещаем камеру (0.1 - скорость сглаживания)
+    this.x += (this.targetX - this.x) * window.gameConfig.CAMERA_SMOOTH;
+    this.y += (this.targetY - this.y) * window.gameConfig.CAMERA_SMOOTH;
+}
+```
+
+**Как это работает:**
+- `delta` - время между кадрами (не используется здесь, но нужно для совместимости)
+- Плавное движение создается за счет перемещения на 10% от разницы
+
+---
+
+**Шаг 5 - Добавьте метод worldToScreen:**
+```javascript
+// Добавьте в класс GameCamera
+worldToScreen(worldX, worldY) {
+    return {
+        x: worldX - this.x,
+        y: worldY - this.y
+    };
+}
+```
+
+**Как это работает:**
+- Преобразует мировые координаты в экранные
+- Например: игрок на (1200,900), камера на (400,300) → экранные координаты (800,600)
+
+---
+
+**Структура методов camera.js:**
+```javascript
+// js/graphics/camera.js
+class GameCamera {
+    constructor() {
+        
+    }
+    
+    reset(playerX, playerY) {
+       
+    }
+    
+    clamp() {
+       
+    }
+    
+    update(playerX, playerY, delta) {
+       
+    }
+    
+    worldToScreen(worldX, worldY) {
+       
+    }
+}
+```
+
+---
+
+### **Задача 3: Создание файла renderer.js (отрисовщик)**
+
+**Шаг 1 - Создайте класс GameRenderer:**
+```javascript
+// js/graphics/renderer.js
+class GameRenderer {
+    constructor(ctx, camera) {
+        // Контекст рисования Canvas
+        this.ctx = ctx;
+        // Ссылка на камеру
+        this.camera = camera;
+    }
+}
+```
+
+**Как это работает:**
+- `ctx` - позволяет рисовать на canvas
+- `camera` - нужна для преобразования координат
+
+---
+
+**Шаг 2 - Добавьте вспомогательные методы:**
+```javascript
+// Добавьте в класс GameRenderer
+worldToScreen(worldX, worldY) {
+    return this.camera.worldToScreen(worldX, worldY);
+}
+
+isVisible(screen, margin = 40) {
+    return !(screen.x + margin < 0 || screen.x - margin > 800 || 
+             screen.y + margin < 0 || screen.y - margin > 600);
+}
+```
+
+**Как это работает:**
+- `isVisible` проверяет, находится ли объект на экране (для оптимизации)
+
+---
+
+**Шаг 3 - Добавьте метод drawGround:**
+```javascript
+// Добавьте в класс GameRenderer
+drawGround() {
+    const img = window.assetLoader.getImage('ground');
+    
+    // Если есть загруженная текстура земли
+    if (img && img.complete) {
+        this.ctx.drawImage(img, 0, 0, 800, 600);
+    } else {
+        // Иначе рисуем градиентный фон
+        const gradient = this.ctx.createLinearGradient(0, 0, 0, 600);
+        gradient.addColorStop(0, '#2d5a2c');  // светлая трава сверху
+        gradient.addColorStop(1, '#1a3a1a');  // темная трава снизу
+        this.ctx.fillStyle = gradient;
+        this.ctx.fillRect(0, 0, 800, 600);
+        
+        // Рисуем сетку для текстуры
+        this.ctx.strokeStyle = '#3a6a3a';
+        this.ctx.lineWidth = 0.5;
+        for (let i = 0; i < 800; i += 50) {
+            this.ctx.beginPath();
+            this.ctx.moveTo(i, 0);
+            this.ctx.lineTo(i, 600);
+            this.ctx.stroke();
+            this.ctx.beginPath();
+            this.ctx.moveTo(0, i);
+            this.ctx.lineTo(800, i);
+            this.ctx.stroke();
+        }
+    }
+}
+```
+
+---
+
+**Шаг 4 - Добавьте метод drawPlayer:**
+```javascript
+// Добавьте в класс GameRenderer
+drawPlayer(x, y, hp) {
+    const screen = this.worldToScreen(x, y);
+    if (!this.isVisible(screen)) return;
+    
+    const img = window.assetLoader.getImage('player');
+    
+    if (img && img.complete) {
+        // Рисуем изображение 48x48, центр в середине
+        this.ctx.drawImage(img, screen.x - 24, screen.y - 24, 48, 48);
+    } else {
+        // Рисуем желтый круг как заглушку
+        this.ctx.fillStyle = '#FFD700';
+        this.ctx.beginPath();
+        this.ctx.arc(screen.x, screen.y, 18, 0, Math.PI * 2);
+        this.ctx.fill();
+        
+        // Глаза
+        this.ctx.fillStyle = '#000';
+        this.ctx.beginPath();
+        this.ctx.arc(screen.x - 6, screen.y - 5, 3, 0, Math.PI * 2);
+        this.ctx.arc(screen.x + 6, screen.y - 5, 3, 0, Math.PI * 2);
+        this.ctx.fill();
+    }
+    
+    // Полоска здоровья над головой
+    this.drawHealthBar(screen.x, screen.y - 38, hp, 100, 56);
+}
+```
+
+---
+
+**Шаг 5 - Добавьте метод drawHealthBar:**
+```javascript
+// Добавьте в класс GameRenderer
+drawHealthBar(x, y, current, max, width) {
+    // Красный фон
+    this.ctx.fillStyle = "#aa3333";
+    this.ctx.fillRect(x, y, width, 6);
+    
+    // Зеленая полоска (процент от максимума)
+    this.ctx.fillStyle = "#4caf50";
+    this.ctx.fillRect(x, y, width * (current / max), 6);
+}
+```
+
+---
+
+**Шаг 6 - Добавьте метод drawEnemy:**
+```javascript
+// Добавьте в класс GameRenderer
+drawEnemy(x, y, hp, maxHp, type) {
+    const screen = this.worldToScreen(x, y);
+    if (!this.isVisible(screen)) return;
+    
+    const img = window.assetLoader.getImage('enemy');
+    
+    if (img && img.complete) {
+        this.ctx.drawImage(img, screen.x - 24, screen.y - 24, 48, 48);
+    } else {
+        // Цвет зависит от типа врага
+        const colors = { 
+            guard: "#883333",   // красный - охранник
+            patrol: "#336688",  // синий - патрульный
+            wander: "#668833"   // зеленый - бродяга
+        };
+        this.ctx.fillStyle = colors[type] || "#668833";
+        this.ctx.beginPath();
+        this.ctx.ellipse(screen.x, screen.y, 16, 20, 0, 0, Math.PI * 2);
+        this.ctx.fill();
+        
+        // Глаза
+        this.ctx.fillStyle = "#fff";
+        this.ctx.fillRect(screen.x - 8, screen.y - 5, 4, 4);
+        this.ctx.fillRect(screen.x + 4, screen.y - 5, 4, 4);
+    }
+    
+    // Полоска здоровья
+    this.drawHealthBar(screen.x - 28, screen.y - 38, hp, maxHp, 56);
+    
+    // Подпись типа врага
+    this.ctx.fillStyle = "white";
+    this.ctx.font = "8px monospace";
+    this.ctx.fillText(type, screen.x - 12, screen.y - 42);
+}
+```
+
+---
+
+**Шаг 7 - Добавьте методы drawTree и drawBerry:**
+```javascript
+// Добавьте в класс GameRenderer
+drawTree(x, y) {
+    const screen = this.worldToScreen(x, y);
+    if (!this.isVisible(screen, 50)) return;
+    
+    const img = window.assetLoader.getImage('tree');
+    if (img && img.complete) {
+        this.ctx.drawImage(img, screen.x - 32, screen.y - 48, 64, 64);
+    } else {
+        // Ствол
+        this.ctx.fillStyle = "#5d3a1a";
+        this.ctx.fillRect(screen.x - 8, screen.y - 30, 16, 50);
+        // Крона
+        this.ctx.fillStyle = "#2d5a2c";
+        this.ctx.beginPath();
+        this.ctx.arc(screen.x, screen.y - 25, 20, 0, Math.PI * 2);
+        this.ctx.fill();
+    }
+}
+
+drawBerry(x, y, count) {
+    const screen = this.worldToScreen(x, y);
+    if (!this.isVisible(screen, 30)) return;
+    
+    const img = window.assetLoader.getImage('berry');
+    if (img && img.complete) {
+        this.ctx.drawImage(img, screen.x - 16, screen.y - 16, 32, 32);
+    } else {
+        // Ягодка
+        this.ctx.fillStyle = "#cc3366";
+        this.ctx.beginPath();
+        this.ctx.arc(screen.x, screen.y, 10, 0, Math.PI * 2);
+        this.ctx.fill();
+        // Листик
+        this.ctx.fillStyle = "#fff";
+        this.ctx.fillRect(screen.x - 3, screen.y - 12, 6, 4);
+    }
+    
+    // Количество ягод
+    this.ctx.fillStyle = "white";
+    this.ctx.font = "10px monospace";
+    this.ctx.shadowBlur = 2;
+    this.ctx.fillText("🍓" + count, screen.x - 10, screen.y - 20);
+    this.ctx.shadowBlur = 0;
+}
+```
+
+---
+
+**Шаг 8 - Добавьте UI методы:**
+```javascript
+// Добавьте в класс GameRenderer
+drawUI() {
+    this.drawUIPanel();
+    this.drawUIButtons();
+}
+
+drawUIPanel() {
+    // Полупрозрачный фон панели
+    this.ctx.fillStyle = "rgba(0, 0, 0, 0.7)";
+    this.ctx.fillRect(0, 0, 800, 55);
+    
+    // Здоровье
+    const heartImg = window.assetLoader.getImage('heart');
+    if (heartImg && heartImg.complete) {
+        this.ctx.drawImage(heartImg, 10, 8, 28, 28);
+    } else {
+        this.ctx.fillStyle = "#ff3366";
+        this.ctx.fillRect(10, 8, 28, 28);
+    }
+    this.ctx.fillStyle = "white";
+    this.ctx.font = "bold 18px monospace";
+    this.ctx.fillText(Math.floor(window.gameState.player.hp), 50, 35);
+    
+    // Голод
+    const meatImg = window.assetLoader.getImage('meat');
+    if (meatImg && meatImg.complete) {
+        this.ctx.drawImage(meatImg, 100, 8, 28, 28);
+    } else {
+        this.ctx.fillStyle = "#ffaa33";
+        this.ctx.fillRect(100, 8, 28, 28);
+    }
+    this.ctx.fillText(Math.floor(window.gameState.player.hunger), 140, 35);
+    
+    // Древесина
+    this.ctx.fillStyle = "#ffde9c";
+    this.ctx.fillText("🪵", 210, 35);
+    this.ctx.fillText(window.gameState.player.wood, 235, 35);
+    
+    // День
+    this.ctx.fillStyle = "#ffaa66";
+    this.ctx.fillText("Day " + window.gameState.day, 700, 35);
+    
+    // Полоски здоровья и голода
+    this.drawHealthBars();
+}
+
+drawHealthBars() {
+    const x = 10, y = 65, gap = 25;
+    this.drawBar(x, y, window.gameState.player.hp, 100, "red", "#4caf50", "HP");
+    this.drawBar(x, y + gap, window.gameState.player.hunger, 100, "red", "#4caf50", "Hunger");
+}
+
+drawBar(x, y, current, max, bgColor, fillColor, label) {
+    const w = 200, h = 20;
+    const percent = (current / max) * w;
+    
+    this.ctx.fillStyle = bgColor;
+    this.ctx.fillRect(x, y, w, h);
+    this.ctx.fillStyle = fillColor;
+    this.ctx.fillRect(x, y, percent, h);
+    this.ctx.strokeStyle = "black";
+    this.ctx.strokeRect(x, y, w, h);
+    
+    this.ctx.font = "14px Arial";
+    this.ctx.fillStyle = "black";
+    this.ctx.fillText(`${label}: ${Math.floor(current)}`, x + 210, y + 15);
+}
+
+drawUIButtons() {
+    const buttons = [
+        { x: 20, y: 545, text: "GATHER" },
+        { x: 120, y: 545, text: "ATTACK" },
+        { x: 690, y: 545, text: "RESTART" }
+    ];
+    
+    const buttonImg = window.assetLoader.getImage('button');
+    buttons.forEach(btn => {
+        if (buttonImg && buttonImg.complete) {
+            this.ctx.drawImage(buttonImg, btn.x, btn.y, 90, 35);
+        } else {
+            this.ctx.fillStyle = "#4a3a2a";
+            this.ctx.fillRect(btn.x, btn.y, 90, 35);
+        }
+        
+        this.ctx.fillStyle = "#ffde9c";
+        this.ctx.font = "bold 14px monospace";
+        this.ctx.fillText(btn.text, btn.x + 15, btn.y + 23);
+    });
+}
+
+drawGameOver() {
+    this.ctx.fillStyle = "rgba(0,0,0,0.8)";
+    this.ctx.fillRect(0, 0, 800, 600);
+    this.ctx.fillStyle = "#ff6666";
+    this.ctx.font = "bold 32px monospace";
+    this.ctx.fillText("GAME OVER", 310, 300);
+    this.ctx.font = "14px monospace";
+    this.ctx.fillStyle = "#fff";
+    this.ctx.fillText("Press RESTART or R", 340, 360);
+}
+```
+
+---
+
+**Структура методов renderer.js:**
+```javascript
+// js/graphics/renderer.js
+class GameRenderer {
+    constructor(ctx, camera) {
+        
+    }
+    
+    worldToScreen(worldX, worldY) {
+        
+    }
+    
+    isVisible(screen, margin = 40) {
+        
+    }
+    
+    drawGround() {
+       
+    }
+    
+    drawPlayer(x, y, hp) {
+       
+    }
+    
+    drawEnemy(x, y, hp, maxHp, type) {
+        
+    }
+    
+    drawTree(x, y) {
+        
+    }
+    
+    drawBerry(x, y, count) {
+        
+    }
+    
+    drawHealthBar(x, y, current, max, width) {
+       
+    }
+    
+    drawUI() {
+       
+    }
+    
+    drawUIPanel() {
+       
+    }
+    
+    drawHealthBars() {
+        
+    }
+    
+    drawBar(x, y, current, max, bgColor, fillColor, label) {
+        
+    }
+    
+    drawUIButtons() {
+       
+    }
+    
+    drawGameOver() {
+       
+    }
+}
+```
 
 </details>
 
 ---
 
+## 🎼 **Команда Sound & Effects**
+
+<details>
+<summary><strong>📁 Развернуть задание для команды Sound</strong></summary>
+
+### **Задача 1: Создание файла sound.js (звуковой движок)**
+
+**Шаг 1 - Создайте класс SoundManager:**
+```javascript
+// js/audio/sound.js
+class SoundManager {
+    constructor() {
+        // Хранилище звуков
+        this.sounds = new Map();
+        // Счетчики загрузки
+        this.loadedCount = 0;
+        this.totalSounds = 0;
+        // Колбэк завершения загрузки
+        this.onComplete = null;
+        // Текущая фоновая музыка
+        this.currentMusic = null;
+    }
+}
+```
+
+---
+
+**Шаг 2 - Добавьте метод loadAll:**
+```javascript
+// Добавьте в класс SoundManager
+loadAll(soundsList, callback) {
+    this.onComplete = callback;
+    const entries = Object.entries(soundsList);
+    this.totalSounds = entries.length;
+    this.loadedCount = 0;
+    
+    for (let i = 0; i < entries.length; i++) {
+        const name = entries[i][0];
+        const path = entries[i][1];
+        this.loadSound(name, path);
+    }
+}
+```
+
+---
+
+**Шаг 3 - Добавьте метод loadSound:**
+```javascript
+// Добавьте в класс SoundManager
+loadSound(name, path) {
+    const audio = new Audio();
+    const self = this;
+    
+    audio.addEventListener('canplaythrough', function() {
+        self.loadedCount++;
+        console.log(`✅ Sound loaded: ${name} (${self.loadedCount}/${self.totalSounds})`);
+        if (self.loadedCount === self.totalSounds && self.onComplete) {
+            console.log("🔊 All sounds ready!");
+            self.onComplete();
+        }
+    });
+    
+    audio.onerror = function() {
+        console.error(`❌ Failed to load sound: ${name}`);
+        self.loadedCount++;
+    };
+    
+    audio.src = path;
+    audio.load();
+    this.sounds.set(name, audio);
+}
+```
+
+**Как это работает:**
+- `canplaythrough` - событие, когда звук полностью загружен и готов к воспроизведению
+- `audio.load()` - начинает загрузку
+
+---
+
+**Шаг 4 - Добавьте методы воспроизведения:**
+```javascript
+// Добавьте в класс SoundManager
+play(name) {
+    const sound = this.sounds.get(name);
+    if (sound) {
+        sound.currentTime = 0;  // перематываем в начало
+        sound.play().catch(e => console.log("Audio error:", e));
+    } else {
+        console.warn(`⚠️ Sound not found: ${name}`);
+    }
+}
+
+playMusic(name, volume = 0.3) {
+    // Останавливаем текущую музыку
+    if (this.currentMusic) {
+        this.currentMusic.pause();
+        this.currentMusic.currentTime = 0;
+    }
+    
+    const music = this.sounds.get(name);
+    if (music) {
+        music.loop = true;      // зацикливаем
+        music.volume = volume;   // устанавливаем громкость
+        music.play().catch(e => console.log("Music error:", e));
+        this.currentMusic = music;
+    } else {
+        console.warn(`⚠️ Music track not found: ${name}`);
+    }
+}
+
+stopMusic() {
+    if (this.currentMusic) {
+        this.currentMusic.pause();
+        this.currentMusic.currentTime = 0;
+        this.currentMusic = null;
+    }
+}
+```
+
+---
+
+**Структура методов sound.js:**
+```javascript
+// js/audio/sound.js
+class SoundManager {
+    constructor() {
+        
+    }
+    
+    loadAll(soundsList, callback) {
+        
+    }
+    
+    loadSound(name, path) {
+        
+    }
+    
+    play(name) {
+       
+    }
+    
+    playMusic(name, volume = 0.3) {
+        
+    }
+    
+    stopMusic() {
+       
+    }
+}
+
+window.soundManager = new SoundManager();
+
+```
+
+---
+
+### **Задача 2: Создание файла effects.js (визуальные эффекты)**
+
+**Шаг 1 - Создайте класс EffectsManager:**
+```javascript
+// js/audio/effects.js
+class EffectsManager {
+    constructor() {
+        // Массив активных эффектов
+        this.effects = [];
+    }
+}
+```
+
+---
+
+**Шаг 2 - Добавьте методы добавления эффектов:**
+```javascript
+// Добавьте в класс EffectsManager
+addPickupEffect(x, y) {
+    this.effects.push({
+        x: x,
+        y: y,
+        lifetime: 0.4,      // сколько секунд живет эффект
+        maxLifetime: 0.4,   // максимальное время жизни
+        type: 'pickup'      // тип эффекта (золотой)
+    });
+    window.soundManager.play('gather');
+}
+
+addHitEffect(x, y) {
+    this.effects.push({
+        x: x,
+        y: y,
+        lifetime: 0.3,
+        maxLifetime: 0.3,
+        type: 'hit'         // тип эффекта (красный)
+    });
+    window.soundManager.play('hit');
+}
+```
+
+---
+
+**Шаг 3 - Добавьте метод update:**
+```javascript
+// Добавьте в класс EffectsManager
+update(delta) {
+    // Идем с конца массива (чтобы не сбивать индексы при удалении)
+    for (let i = this.effects.length - 1; i >= 0; i--) {
+        // Уменьшаем время жизни
+        this.effects[i].lifetime -= delta;
+        
+        // Если время вышло - удаляем эффект
+        if (this.effects[i].lifetime <= 0) {
+            this.effects.splice(i, 1);
+        }
+    }
+}
+```
+
+---
+
+**Шаг 4 - Добавьте метод draw:**
+```javascript
+// Добавьте в класс EffectsManager
+draw(ctx, camera) {
+    for (let e of this.effects) {
+        // Прозрачность уменьшается со временем
+        const alpha = e.lifetime / e.maxLifetime;
+        // Радиус увеличивается со временем
+        const radius = 20 * (1 - alpha);
+        
+        // Конвертируем в экранные координаты
+        const screenX = e.x - camera.x;
+        const screenY = e.y - camera.y;
+        
+        // Проверяем видимость на экране
+        if (screenX + radius < 0 || screenX - radius > 800 || 
+            screenY + radius < 0 || screenY - radius > 600) continue;
+        
+        // Выбираем цвет в зависимости от типа
+        if (e.type === 'pickup') {
+            ctx.fillStyle = `rgba(255, 215, 0, ${alpha})`;  // золотой
+        } else {
+            ctx.fillStyle = `rgba(255, 100, 100, ${alpha})`; // красный
+        }
+        
+        // Рисуем круг
+        ctx.beginPath();
+        ctx.arc(screenX, screenY, radius, 0, Math.PI * 2);
+        ctx.fill();
+    }
+}
+```
+
+---
+
+**Структура методов effects.js:**
+```javascript
+// js/audio/effects.js
+class EffectsManager {
+    constructor() {
+       
+    }
+    
+    addPickupEffect(x, y) {
+        
+    }
+    
+    addHitEffect(x, y) {
+       
+    }
+    
+    update(delta) {
+        
+    }
+    
+    draw(ctx, camera) {
+       
+    }
+}
+
+window.effectsManager = new EffectsManager();
+
+```
+
+</details>
+
+---
+
+## 🎮 **Команда Game State & UI**
+
+<details>
+<summary><strong>📁 Развернуть задание для команды State & UI</strong></summary>
+
+### **Задача 1: Создание файла state.js (состояние игры)**
+
+**Шаг 1 - Создайте класс GameState:**
+```javascript
+// js/state/state.js
+class GameState {
+    constructor() {
+        this.gameActive = true;
+        this.player = {
+            x: 1200, y: 900, hp: 100, hunger: 100, wood: 0,
+            targetX: null, targetY: null
+        };
+        this.world = { trees: [], berries: [] };
+        this.enemies = [];
+        this.day = 1;
+        this.dayTimer = 0;
+        this.spawnTimer = 0;
+    }
+}
+```
+
+---
+
+**Шаг 2 - Добавьте методы инициализации:**
+```javascript
+// Добавьте в класс GameState
+init() {
+    this.generateWorld();
+    this.reset();
+}
+
+clampCoord(value, margin = 50) {
+    return Math.max(margin, Math.min(window.gameConfig.WORLD_WIDTH - margin, value));
+}
+```
+
+---
+
+**Шаг 3 - Добавьте метод generateWorld:**
+```javascript
+// Добавьте в класс GameState
+generateWorld() {
+    this.world.trees = [];
+    this.world.berries = [];
+    
+    // Генерация деревьев кластерами
+    for (let c = 0; c < 12; c++) {
+        const centerX = 200 + Math.random() * (window.gameConfig.WORLD_WIDTH - 400);
+        const centerY = 150 + Math.random() * (window.gameConfig.WORLD_HEIGHT - 300);
+        const clusterSize = 4 + Math.floor(Math.random() * 6);
+        
+        for (let i = 0; i < clusterSize; i++) {
+            const angle = Math.random() * Math.PI * 2;
+            const radius = 40 + Math.random() * 70;
+            this.world.trees.push({
+                x: this.clampCoord(centerX + Math.cos(angle) * radius),
+                y: this.clampCoord(centerY + Math.sin(angle) * radius),
+                wood: 12 + Math.floor(Math.random() * 10)
+            });
+        }
+    }
+    
+    // Генерация ягод
+    for (let c = 0; c < 8; c++) {
+        const centerX = 150 + Math.random() * (window.gameConfig.WORLD_WIDTH - 300);
+        const centerY = 100 + Math.random() * (window.gameConfig.WORLD_HEIGHT - 200);
+        const clusterSize = 3 + Math.floor(Math.random() * 4);
+        
+        for (let i = 0; i < clusterSize; i++) {
+            const angle = Math.random() * Math.PI * 2;
+            const radius = 30 + Math.random() * 50;
+            this.world.berries.push({
+                x: this.clampCoord(centerX + Math.cos(angle) * radius, 40),
+                y: this.clampCoord(centerY + Math.sin(angle) * radius, 40),
+                count: 6 + Math.floor(Math.random() * 8)
+            });
+        }
+    }
+    
+    console.log(`🌍 World generated: ${this.world.trees.length} trees, ${this.world.berries.length} berries`);
+}
+```
+
+---
+
+**Шаг 4 - Добавьте метод reset:**
+```javascript
+// Добавьте в класс GameState
+reset() {
+    this.gameActive = true;
+    this.player = {
+        x: window.gameConfig.WORLD_WIDTH / 2,
+        y: window.gameConfig.WORLD_HEIGHT / 2,
+        hp: 100,
+        hunger: 100,
+        wood: 0,
+        targetX: null,
+        targetY: null
+    };
+    this.day = 1;
+    this.dayTimer = 0;
+    this.spawnTimer = 0;
+    this.generateWorld();
+    this.enemies = [];
+    
+    for (let i = 0; i < 6; i++) {
+        this.spawnEnemy();
+    }
+}
+```
+
+---
+
+**Шаг 5 - Добавьте методы управления игроком:**
+```javascript
+// Добавьте в класс GameState
+setPlayerTarget(screenX, screenY, cameraX, cameraY) {
+    if (!this.gameActive) return;
+    this.player.targetX = this.clampCoord(screenX + cameraX, 20);
+    this.player.targetY = this.clampCoord(screenY + cameraY, 20);
+}
+
+movePlayer(delta, speed) {
+    if (!this.gameActive || this.player.targetX === null) return;
+    
+    let dx = this.player.targetX - this.player.x;
+    let dy = this.player.targetY - this.player.y;
+    let dist = Math.hypot(dx, dy);
+    
+    if (dist < 5) {
+        this.player.targetX = null;
+        return;
+    }
+    
+    let move = speed * delta;
+    this.player.x += (dx / dist) * move;
+    this.player.y += (dy / dist) * move;
+    this.player.x = this.clampCoord(this.player.x, 20);
+    this.player.y = this.clampCoord(this.player.y, 20);
+}
+```
+
+---
+
+**Шаг 6 - Добавьте методы спавна врагов:**
+```javascript
+// Добавьте в класс GameState
+spawnEnemy() {
+    const types = ['patrol', 'guard', 'wander'];
+    const type = types[Math.floor(Math.random() * types.length)];
+    
+    let x, y;
+    do {
+        x = 100 + Math.random() * (window.gameConfig.WORLD_WIDTH - 200);
+        y = 100 + Math.random() * (window.gameConfig.WORLD_HEIGHT - 200);
+    } while (Math.hypot(x - this.player.x, y - this.player.y) < 300);
+    
+    const enemy = {
+        id: Date.now() + Math.random(),
+        x: x,
+        y: y,
+        hp: window.gameBalance.ENEMY_BASE_HP + Math.floor(Math.random() * 20),
+        maxHp: window.gameBalance.ENEMY_BASE_HP + Math.floor(Math.random() * 20),
+        type: type,
+        behavior: this.createBehavior(type, x, y)
+    };
+    
+    this.enemies.push(enemy);
+    return enemy;
+}
+
+createBehavior(type, x, y) {
+    switch(type) {
+        case 'patrol':
+            return {
+                patrolPoints: [
+                    { x: x - 100 + Math.random() * 200, y: y - 100 + Math.random() * 200 },
+                    { x: x - 100 + Math.random() * 200, y: y - 100 + Math.random() * 200 },
+                    { x: x - 100 + Math.random() * 200, y: y - 100 + Math.random() * 200 }
+                ],
+                currentPatrolIndex: 0
+            };
+        case 'guard':
+            return { guardPoint: { x: x, y: y, radius: 80 } };
+        case 'wander':
+            return { wanderAngle: Math.random() * Math.PI * 2, wanderTimer: 0 };
+        default:
+            return {};
+    }
+}
+```
+
+---
+
+**Шаг 7 - Добавьте методы ресурсов и здоровья:**
+```javascript
+// Добавьте в класс GameState
+addWood(amount) {
+    this.player.wood += amount;
+}
+
+addHunger(amount) {
+    this.player.hunger = Math.min(100, this.player.hunger + amount);
+}
+
+damagePlayer(amount) {
+    this.player.hp -= amount;
+    if (this.player.hp <= 0) {
+        this.gameActive = false;
+    }
+}
+
+healPlayer(amount) {
+    this.player.hp = Math.min(100, this.player.hp + amount);
+}
+
+nextDay() {
+    this.day++;
+    this.healPlayer(5);
+    this.addHunger(8);
+    console.log(`🌞 Day ${this.day}`);
+}
+```
+
+---
+
+**Шаг 8 - Добавьте методы сбора ресурсов:**
+```javascript
+// Добавьте в класс GameState
+getTreesInRange(x, y, radius) {
+    return this.world.trees.filter(tree => 
+        Math.hypot(tree.x - x, tree.y - y) < radius && tree.wood > 0
+    );
+}
+
+getBerriesInRange(x, y, radius) {
+    return this.world.berries.filter(berry => 
+        Math.hypot(berry.x - x, berry.y - y) < radius && berry.count > 0
+    );
+}
+
+removeTree(tree) {
+    const index = this.world.trees.indexOf(tree);
+    if (index > -1) this.world.trees.splice(index, 1);
+}
+
+removeBerry(berry) {
+    const index = this.world.berries.indexOf(berry);
+    if (index > -1) this.world.berries.splice(index, 1);
+}
+```
+
+---
+
+**Структура методов state.js:**
+```javascript
+// js/state/state.js
+class GameState {
+    constructor() {
+        
+    }
+    
+    init() {
+       
+    }
+    
+    clampCoord(value, margin = 50) {
+        
+    }
+    
+    generateWorld() {
+        
+    }
+    
+    reset() {
+       
+    }
+    
+    setPlayerTarget(screenX, screenY, cameraX, cameraY) {
+        
+    }
+    
+    movePlayer(delta, speed) {
+       
+    }
+    
+    spawnEnemy() {
+        
+    }
+    
+    createBehavior(type, x, y) {
+        
+    }
+    
+    addWood(amount) {
+       
+    }
+    
+    addHunger(amount) {
+       
+    }
+    
+    damagePlayer(amount) {
+       
+    }
+    
+    healPlayer(amount) {
+       
+    }
+    
+    nextDay() {
+       
+    }
+    
+    getTreesInRange(x, y, radius) {
+       
+    }
+    
+    getBerriesInRange(x, y, radius) {
+       
+    }
+    
+    removeTree(tree) {
+       
+    }
+    
+    removeBerry(berry) {
+       
+    }
+}
+
+window.gameState = new GameState();
+
+```
+
+---
+
+### **Задача 2: Создание файла input.js (обработка ввода)**
+
+**Шаг 1 - Создайте класс InputHandler:**
+```javascript
+// js/ui/input.js
+class InputHandler {
+    constructor(canvas, camera, coreGame) {
+        this.canvas = canvas;
+        this.camera = camera;
+        this.coreGame = coreGame;
+        this.setupEvents();
+        console.log("🖱️ InputHandler initialized");
+    }
+}
+```
+
+---
+
+**Шаг 2 - Добавьте метод setupEvents:**
+```javascript
+// Добавьте в класс InputHandler
+setupEvents() {
+    // Клик мыши
+    this.canvas.addEventListener('click', (e) => this.handleClick(e));
+    
+    // Правый клик (контекстное меню)
+    this.canvas.addEventListener('contextmenu', (e) => {
+        e.preventDefault();
+        this.coreGame.attack();
+        return false;
+    });
+    
+    // Клавиши клавиатуры
+    window.addEventListener('keydown', (e) => this.handleKeydown(e));
+}
+```
+
+---
+
+**Шаг 3 - Добавьте метод handleClick:**
+```javascript
+// Добавьте в класс InputHandler
+handleClick(e) {
+    const rect = this.canvas.getBoundingClientRect();
+    const scaleX = this.canvas.width / rect.width;
+    const scaleY = this.canvas.height / rect.height;
+    const x = (e.clientX - rect.left) * scaleX;
+    const y = (e.clientY - rect.top) * scaleY;
+    
+    // Проверка нажатия на кнопки UI
+    if (x > 20 && x < 110 && y > 545 && y < 580) {
+        this.coreGame.gather();
+    } else if (x > 120 && x < 210 && y > 545 && y < 580) {
+        this.coreGame.attack();
+    } else if (x > 690 && x < 780 && y > 545 && y < 580) {
+        this.coreGame.restart();
+    } else {
+        // Движение игрока
+        window.gameState.setPlayerTarget(x, y, this.camera.x, this.camera.y);
+    }
+}
+```
+
+**Как это работает:**
+- `getBoundingClientRect()` - получает позицию canvas на странице
+- `scaleX/scaleY` - учитывает возможное масштабирование
+- Проверяет попадание в область кнопок (координаты кнопок)
+
+---
+
+**Шаг 4 - Добавьте метод handleKeydown:**
+```javascript
+// Добавьте в класс InputHandler
+handleKeydown(e) {
+    if (e.key === 'e' || e.key === 'E') {
+        e.preventDefault();
+        this.coreGame.gather();
+    }
+    if (e.key === 'r' || e.key === 'R') {
+        e.preventDefault();
+        this.coreGame.restart();
+    }
+}
+```
+
+---
+
+**Структура методов input.js:**
+```javascript
+// js/ui/input.js
+class InputHandler {
+    constructor(canvas, camera, coreGame) {
+        
+    }
+    
+    setupEvents() {
+        
+    }
+    
+    handleClick(e) {
+       
+    }
+    
+    handleKeydown(e) {
+       
+    }
+}
+```
+
+</details>
+
+---
+
+## 🤖 **Команда AI & Logic**
+
+<details>
+<summary><strong>📁 Развернуть задание для команды AI & Logic</strong></summary>
+
+### **Задача 1: Создание файла balance.js (баланс игры)**
+
+```javascript
+// js/config/balance.js
+class GameBalance {
+    constructor() {
+        // Игрок
+        this.PLAYER_SPEED = 180;
+        this.PLAYER_DAMAGE = 14;
+        this.PLAYER_MAX_HP = 100;
+        this.PLAYER_MAX_HUNGER = 100;
+        
+        // Враги
+        this.ENEMY_SPEED = 70;
+        this.ENEMY_DAMAGE = 8;
+        this.ENEMY_BASE_HP = 45;
+        
+        // Ресурсы
+        this.GATHER_RADIUS = 55;
+        this.ATTACK_RADIUS = 60;
+        this.GATHER_WOOD_AMOUNT = 6;
+        this.GATHER_BERRY_AMOUNT = 4;
+        this.BERRY_HUNGER_RESTORE = 6;
+        
+        // Мир
+        this.HUNGER_DRAIN_RATE = 0.18;
+        this.DAY_DURATION = 30;
+        this.ENEMY_SPAWN_DELAY = 12;
+        this.MAX_ENEMIES = 12;
+    }
+}
+
+window.gameBalance = new GameBalance();
+console.log("⚖️ Balance loaded");
+```
+
+---
+
+### **Задача 2: Создание файла ai.js (AI врагов)**
+
+**Шаг 1 - Создайте класс GameAI:**
+```javascript
+// js/core/ai.js
+class GameAI {
+    constructor(gameState, gameBalance, gameConfig) {
+        this.gameState = gameState;
+        this.gameBalance = gameBalance;
+        this.gameConfig = gameConfig;
+    }
+}
+```
+
+---
+
+**Шаг 2 - Добавьте метод updateEnemies:**
+```javascript
+// Добавьте в класс GameAI
+updateEnemies(delta, playerX, playerY) {
+    for (let i = 0; i < this.gameState.enemies.length; i++) {
+        const enemy = this.gameState.enemies[i];
+        if (enemy.hp <= 0) continue;
+        
+        const dx = playerX - enemy.x;
+        const dy = playerY - enemy.y;
+        const distToPlayer = Math.hypot(dx, dy);
+        
+        let moveX = 0, moveY = 0;
+        
+        if (distToPlayer < 200) {
+            // Агрессия - преследование игрока
+            if (distToPlayer > 0.01) {
+                moveX = (dx / distToPlayer) * this.gameBalance.ENEMY_SPEED;
+                moveY = (dy / distToPlayer) * this.gameBalance.ENEMY_SPEED;
+            }
+        } else {
+            // Поведение в зависимости от типа
+            const move = this.getBehaviorMove(enemy, delta, playerX, playerY, distToPlayer);
+            moveX = move.x;
+            moveY = move.y;
+        }
+        
+        // Применяем движение
+        enemy.x += moveX * delta;
+        enemy.y += moveY * delta;
+        
+        // Ограничиваем границами мира
+        enemy.x = Math.max(20, Math.min(this.gameConfig.WORLD_WIDTH - 20, enemy.x));
+        enemy.y = Math.max(20, Math.min(this.gameConfig.WORLD_HEIGHT - 20, enemy.y));
+    }
+}
+```
+
+---
+
+**Шаг 3 - Добавьте методы поведения:**
+```javascript
+// Добавьте в класс GameAI
+getBehaviorMove(enemy, delta, playerX, playerY, distToPlayer) {
+    switch(enemy.type) {
+        case 'patrol':
+            return this.patrolBehavior(enemy, delta);
+        case 'guard':
+            return this.guardBehavior(enemy, playerX, playerY, distToPlayer);
+        case 'wander':
+            return this.wanderBehavior(enemy, delta);
+        default:
+            return { x: 0, y: 0 };
+    }
+}
+
+patrolBehavior(enemy, delta) {
+    const patrol = enemy.behavior.patrolPoints;
+    if (!patrol) return { x: 0, y: 0 };
+    
+    const target = patrol[enemy.behavior.currentPatrolIndex];
+    const distToTarget = Math.hypot(target.x - enemy.x, target.y - enemy.y);
+    
+    if (distToTarget < 20) {
+        // Переходим к следующей точке патрулирования
+        enemy.behavior.currentPatrolIndex = (enemy.behavior.currentPatrolIndex + 1) % patrol.length;
+        return { x: 0, y: 0 };
+    }
+    
+    const dirX = target.x - enemy.x;
+    const dirY = target.y - enemy.y;
+    const dist = Math.hypot(dirX, dirY);
+    
+    if (dist > 0.01) {
+        return {
+            x: (dirX / dist) * this.gameBalance.ENEMY_SPEED * 0.7,
+            y: (dirY / dist) * this.gameBalance.ENEMY_SPEED * 0.7
+        };
+    }
+    return { x: 0, y: 0 };
+}
+
+guardBehavior(enemy, playerX, playerY, distToPlayer) {
+    const guardPoint = enemy.behavior.guardPoint;
+    if (!guardPoint) return { x: 0, y: 0 };
+    
+    const distToGuard = Math.hypot(guardPoint.x - enemy.x, guardPoint.y - enemy.y);
+    
+    // Если отошел далеко от точки охраны - возвращаемся
+    if (distToGuard > guardPoint.radius) {
+        const dirX = guardPoint.x - enemy.x;
+        const dirY = guardPoint.y - enemy.y;
+        const dist = Math.hypot(dirX, dirY);
+        if (dist > 0.01) {
+            return {
+                x: (dirX / dist) * this.gameBalance.ENEMY_SPEED * 0.8,
+                y: (dirY / dist) * this.gameBalance.ENEMY_SPEED * 0.8
+            };
+        }
+    } 
+    // Если игрок рядом - немного преследуем
+    else if (distToPlayer < 250 && distToPlayer > 50) {
+        const dirX = playerX - enemy.x;
+        const dirY = playerY - enemy.y;
+        const dist = Math.hypot(dirX, dirY);
+        if (dist > 0.01) {
+            return {
+                x: (dirX / dist) * this.gameBalance.ENEMY_SPEED * 0.5,
+                y: (dirY / dist) * this.gameBalance.ENEMY_SPEED * 0.5
+            };
+        }
+    }
+    return { x: 0, y: 0 };
+}
+
+wanderBehavior(enemy, delta) {
+    enemy.behavior.wanderTimer += delta;
+    // Меняем направление каждые 3 секунды
+    if (enemy.behavior.wanderTimer > 3) {
+        enemy.behavior.wanderTimer = 0;
+        enemy.behavior.wanderAngle += (Math.random() - 0.5) * Math.PI;
+    }
+    return {
+        x: Math.cos(enemy.behavior.wanderAngle) * this.gameBalance.ENEMY_SPEED * 0.4,
+        y: Math.sin(enemy.behavior.wanderAngle) * this.gameBalance.ENEMY_SPEED * 0.4
+    };
+}
+```
+
+---
+
+**Шаг 4 - Добавьте методы атаки:**
+```javascript
+// Добавьте в класс GameAI
+findNearestEnemy(playerX, playerY, range) {
+    let nearest = null;
+    let minDist = range;
+    
+    for (let i = 0; i < this.gameState.enemies.length; i++) {
+        const e = this.gameState.enemies[i];
+        if (e.hp <= 0) continue;
+        const dist = Math.hypot(playerX - e.x, playerY - e.y);
+        if (dist < minDist) {
+            minDist = dist;
+            nearest = e;
+        }
+    }
+    return nearest;
+}
+
+damageEnemy(enemy, damage) {
+    if (!enemy) return false;
+    enemy.hp -= damage;
+    console.log(`💥 Enemy damaged: ${enemy.hp}/${enemy.maxHp} HP`);
+    
+    if (enemy.hp <= 0) {
+        const index = this.gameState.enemies.indexOf(enemy);
+        if (index > -1) this.gameState.enemies.splice(index, 1);
+        console.log(`☠️ Enemy defeated! Remaining: ${this.gameState.enemies.length}`);
+        return true;
+    }
+    return false;
+}
+
+checkAttack(playerX, playerY) {
+    for (let i = 0; i < this.gameState.enemies.length; i++) {
+        const enemy = this.gameState.enemies[i];
+        if (enemy.hp <= 0) continue;
+        if (Math.hypot(enemy.x - playerX, enemy.y - playerY) < 35) {
+            return enemy;
+        }
+    }
+    return null;
+}
+
+clearEnemies() {
+    this.gameState.enemies = [];
+}
+```
+
+---
+
+**Структура методов ai.js:**
+```javascript
+// js/core/ai.js
+class GameAI {
+    constructor(gameState, gameBalance, gameConfig) {
+        
+    }
+    
+    updateEnemies(delta, playerX, playerY) {
+        
+    }
+    
+    getBehaviorMove(enemy, delta, playerX, playerY, distToPlayer) {
+        
+    }
+    
+    patrolBehavior(enemy, delta) {
+       
+    }
+    
+    guardBehavior(enemy, playerX, playerY, distToPlayer) {
+       
+    }
+    
+    wanderBehavior(enemy, delta) {
+        
+    }
+    
+    findNearestEnemy(playerX, playerY, range) {
+       
+    }
+    
+    damageEnemy(enemy, damage) {
+       
+    }
+    
+    checkAttack(playerX, playerY) {
+        
+    }
+    
+    clearEnemies() {
+        
+    }
+}
+```
+
+</details>
+
+---
+
+## 🔰 **Команда Core Mechanics**
+
+<details>
+<summary><strong>📁 Развернуть задание для команды Core</strong></summary>
+
+### **Задача 1: Создание файла core.js (игровой цикл)**
+
+**Шаг 1 - Создайте класс CoreGame:**
+```javascript
+// js/core/core.js
+class CoreGame {
+    constructor(gameState, gameBalance, gameAI, effectsManager, soundManager, camera) {
+        this.gameState = gameState;
+        this.gameBalance = gameBalance;
+        this.gameAI = gameAI;
+        this.effectsManager = effectsManager;
+        this.soundManager = soundManager;
+        this.camera = camera;
+        this.lastTimestamp = 0;
+    }
+}
+```
+
+---
+
+**Шаг 2 - Добавьте метод start:**
+```javascript
+// Добавьте в класс CoreGame
+start() {
+    this.lastTimestamp = 0;
+    console.log("🎮 Game loop started");
+    
+    // Запускаем фоновую музыку через 1 секунду
+    setTimeout(() => {
+        this.soundManager.playMusic('ambient', 0.3);
+    }, 1000);
+}
+```
+
+---
+
+**Шаг 3 - Добавьте метод update (основная логика):**
+```javascript
+// Добавьте в класс CoreGame
+update(delta) {
+    if (!this.gameState.gameActive) return;
+    
+    // 1. Движение игрока
+    this.gameState.movePlayer(delta, this.gameBalance.PLAYER_SPEED);
+    
+    // 2. Голод (потеря здоровья если голод 0)
+    this.gameState.player.hunger -= delta * this.gameBalance.HUNGER_DRAIN_RATE;
+    if (this.gameState.player.hunger <= 0) {
+        this.gameState.damagePlayer(delta * 5);
+        this.gameState.player.hunger = 0;
+    }
+    
+    // 3. Дневной цикл
+    this.gameState.dayTimer += delta;
+    if (this.gameState.dayTimer >= this.gameBalance.DAY_DURATION) {
+        this.gameState.dayTimer = 0;
+        this.gameState.nextDay();
+    }
+    
+    // 4. Спавн врагов
+    this.gameState.spawnTimer += delta;
+    if (this.gameState.spawnTimer >= this.gameBalance.ENEMY_SPAWN_DELAY && 
+        this.gameState.enemies.length < this.gameBalance.MAX_ENEMIES) {
+        this.gameState.spawnTimer = 0;
+        this.gameState.spawnEnemy();
+    }
+    
+    // 5. Обновление AI врагов
+    this.gameAI.updateEnemies(delta, this.gameState.player.x, this.gameState.player.y);
+    
+    // 6. Атака врагов на игрока
+    const attacker = this.gameAI.checkAttack(this.gameState.player.x, this.gameState.player.y);
+    if (attacker) {
+        this.gameState.damagePlayer(delta * this.gameBalance.ENEMY_DAMAGE);
+    }
+    
+    // 7. Обновление камеры
+    if (this.camera) {
+        this.camera.update(this.gameState.player.x, this.gameState.player.y, delta);
+    }
+    
+    // 8. Обновление визуальных эффектов
+    if (this.effectsManager) {
+        this.effectsManager.update(delta);
+    }
+    
+    // 9. Проверка смерти
+    if (this.gameState.player.hp <= 0) {
+        this.gameState.gameActive = false;
+        this.soundManager.play('gameover');
+        this.soundManager.stopMusic();
+    }
+}
+```
+
+---
+
+**Шаг 4 - Добавьте метод gather (сбор ресурсов):**
+```javascript
+// Добавьте в класс CoreGame
+gather() {
+    if (!this.gameState.gameActive) return false;
+    
+    // Поиск деревьев рядом
+    const trees = this.gameState.getTreesInRange(
+        this.gameState.player.x, 
+        this.gameState.player.y, 
+        this.gameBalance.GATHER_RADIUS
+    );
+    
+    if (trees.length > 0) {
+        const gain = Math.min(trees[0].wood, this.gameBalance.GATHER_WOOD_AMOUNT);
+        trees[0].wood -= gain;
+        this.gameState.addWood(gain);
+        
+        // Визуальный эффект
+        if (this.effectsManager) {
+            this.effectsManager.addPickupEffect(trees[0].x, trees[0].y);
+        }
+        
+        // Удаляем дерево если ресурс закончился
+        if (trees[0].wood <= 0) {
+            this.gameState.removeTree(trees[0]);
+        }
+        
+        this.soundManager.play('gather');
+        return true;
+    }
+    
+    // Поиск ягод рядом
+    const berries = this.gameState.getBerriesInRange(
+        this.gameState.player.x, 
+        this.gameState.player.y, 
+        this.gameBalance.GATHER_RADIUS
+    );
+    
+    if (berries.length > 0) {
+        const gain = Math.min(berries[0].count, this.gameBalance.GATHER_BERRY_AMOUNT);
+        berries[0].count -= gain;
+        this.gameState.addHunger(gain * this.gameBalance.BERRY_HUNGER_RESTORE);
+        
+        // Визуальный эффект
+        if (this.effectsManager) {
+            this.effectsManager.addPickupEffect(berries[0].x, berries[0].y);
+        }
+        
+        // Удаляем куст если ягоды кончились
+        if (berries[0].count <= 0) {
+            this.gameState.removeBerry(berries[0]);
+        }
+        
+        this.soundManager.play('gather');
+        return true;
+    }
+    
+    return false;
+}
+```
+
+---
+
+**Шаг 5 - Добавьте метод attack:**
+```javascript
+// Добавьте в класс CoreGame
+attack() {
+    if (!this.gameState.gameActive) return false;
+    
+    // Поиск ближайшего врага
+    const nearest = this.gameAI.findNearestEnemy(
+        this.gameState.player.x, 
+        this.gameState.player.y, 
+        this.gameBalance.ATTACK_RADIUS
+    );
+    
+    if (nearest) {
+        // Наносим урон
+        const defeated = this.gameAI.damageEnemy(nearest, this.gameBalance.PLAYER_DAMAGE);
+        
+        // Визуальный эффект удара
+        if (this.effectsManager) {
+            this.effectsManager.addHitEffect(nearest.x, nearest.y);
+        }
+        
+        this.soundManager.play('hit');
+        
+        if (defeated) {
+            console.log("💀 Enemy defeated!");
+        }
+        return true;
+    }
+    
+    return false;
+}
+```
+
+---
+
+**Шаг 6 - Добавьте метод restart:**
+```javascript
+// Добавьте в класс CoreGame
+restart() {
+    // Сбрасываем состояние игры
+    this.gameState.reset();
+    this.gameAI.clearEnemies();
+    
+    // Сбрасываем камеру
+    if (this.camera) {
+        this.camera.reset(this.gameState.player.x, this.gameState.player.y);
+    }
+    
+    // Очищаем эффекты
+    if (this.effectsManager) {
+        this.effectsManager.effects = [];
+    }
+    
+    // Запускаем музыку заново
+    this.soundManager.playMusic('ambient', 0.3);
+    
+    console.log("🔄 Game restarted!");
+}
+```
+
+---
+
+**Шаг 7 - Добавьте метод render:**
+```javascript
+// Добавьте в класс CoreGame
+render(renderer) {
+    if (!renderer) return;
+    
+    // Рисуем фон
+    renderer.drawGround();
+    
+    // Рисуем деревья
+    for (let i = 0; i < this.gameState.world.trees.length; i++) {
+        renderer.drawTree(this.gameState.world.trees[i].x, this.gameState.world.trees[i].y);
+    }
+    
+    // Рисуем ягоды
+    for (let i = 0; i < this.gameState.world.berries.length; i++) {
+        renderer.drawBerry(this.gameState.world.berries[i].x, this.gameState.world.berries[i].y, this.gameState.world.berries[i].count);
+    }
+    
+    // Рисуем врагов
+    for (let i = 0; i < this.gameState.enemies.length; i++) {
+        const e = this.gameState.enemies[i];
+        renderer.drawEnemy(e.x, e.y, e.hp, e.maxHp, e.type);
+    }
+    
+    // Рисуем игрока
+    renderer.drawPlayer(this.gameState.player.x, this.gameState.player.y, this.gameState.player.hp);
+    
+    // Рисуем визуальные эффекты
+    if (this.effectsManager && renderer.camera) {
+        this.effectsManager.draw(renderer.ctx, renderer.camera);
+    }
+    
+    // Рисуем UI
+    renderer.drawUI();
+    
+    // Рисуем экран Game Over если нужно
+    if (!this.gameState.gameActive) {
+        renderer.drawGameOver();
+    }
+}
+```
+
+---
+
+**Структура методов core.js:**
+```javascript
+// js/core/core.js
+class CoreGame {
+    constructor(gameState, gameBalance, gameAI, effectsManager, soundManager, camera) {
+       
+    }
+    
+    start() {
+       
+    }
+    
+    update(delta) {
+       
+    }
+    
+    gather() {
+       
+    }
+    
+    attack() {
+       
+    }
+    
+    restart() {
+       
+    }
+    
+    render(renderer) {
+       
+    }
+}
+```
+
+---
+
+### **Задача 2: Создание файла main.js (точка входа)**
+
+```javascript
+// js/main.js
+window.addEventListener('DOMContentLoaded', () => {
+    console.log("🎮 Starting Don't Starve Clone...");
+    
+    // 1. Создаем камеру
+    const camera = new GameCamera();
+    
+    // 2. Инициализируем состояние игры
+    window.gameState.init();
+    camera.reset(window.gameState.player.x, window.gameState.player.y);
+    
+    // 3. Создаем AI
+    const gameAI = new GameAI(window.gameState, window.gameBalance, window.gameConfig);
+    
+    // 4. Загружаем звуки
+    window.soundManager.loadAll(window.gameConfig.sounds, () => {
+        console.log("✅ All sounds loaded!");
+    });
+    
+    // 5. Загружаем изображения
+    window.assetLoader.loadAll(window.gameConfig.images, () => {
+        console.log("✅ All images loaded!");
+    });
+    
+    // 6. Создаем рендерер
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    const renderer = new GameRenderer(ctx, camera);
+    
+    // 7. Создаем основной игровой цикл
+    const coreGame = new CoreGame(
+        window.gameState, 
+        window.gameBalance, 
+        gameAI, 
+        window.effectsManager, 
+        window.soundManager, 
+        camera
+    );
+    
+    // 8. Создаем обработчик ввода
+    const inputHandler = new InputHandler(canvas, camera, coreGame);
+    
+    // 9. Запускаем игру
+    coreGame.start();
+    
+    // 10. Анимационный цикл
+    let lastTimestamp = 0;
+    
+    function animate(timestamp) {
+        if (lastTimestamp === 0) {
+            lastTimestamp = timestamp;
+            requestAnimationFrame(animate);
+            return;
+        }
+        
+        // Вычисляем время между кадрами (максимум 33 мс)
+        let delta = Math.min(0.033, (timestamp - lastTimestamp) / 1000);
+        
+        if (delta > 0.01) {
+            coreGame.update(delta);
+        }
+        
+        lastTimestamp = timestamp;
+        
+        // Отрисовка
+        coreGame.render(renderer);
+        
+        requestAnimationFrame(animate);
+    }
+    
+    requestAnimationFrame(animate);
+    
+    console.log("✅ Game initialized successfully!");
+});
+```
+
+</details>
+
+---
+
+## 💼 **Команда Integration & QA**
+
+<details>
+<summary><strong>📁 Развернуть задание для команды QA</strong></summary>
+
+### **Задача 1: Создание файла index.html**
+
+```html
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="icon" href="favicon.ico">
+    <title>Don't Starve Clone</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            user-select: none;
+        }
+        
+        body {
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-family: 'Courier New', monospace;
+        }
+        
+        .game-container {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+        
+        canvas {
+            border: 3px solid #4a4a6a;
+            border-radius: 8px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+            cursor: crosshair;
+            background: #1a3a1a;
+        }
+        
+        canvas:hover {
+            border-color: #6a6a8a;
+        }
+        
+        /* Скрытые элементы для предзагрузки */
+        .hidden-assets {
+            display: none;
+        }
+    </style>
+</head>
+<body>
+    <div class="game-container">
+        <canvas id="gameCanvas" width="800" height="600"></canvas>
+    </div>
+    
+    <!-- Скрытые элементы для предзагрузки ассетов -->
+    <div class="hidden-assets">
+        <img id="testImage" src="assets/images/placeholder.png" alt="placeholder">
+        <audio id="testSound" src="assets/audio/sounds/click.mp3" preload="auto"></audio>
+    </div>
+
+    <!-- Конфигурация -->
+    <script src="js/config/config.js"></script>
+    <script src="js/config/balance.js"></script>
+    
+    <!-- Состояние -->
+    <script src="js/state/state.js"></script>
+    
+    <!-- Графика -->
+    <script src="js/graphics/assets.js"></script>
+    <script src="js/graphics/camera.js"></script>
+    <script src="js/graphics/renderer.js"></script>
+    
+    <!-- Аудио -->
+    <script src="js/audio/sound.js"></script>
+    <script src="js/audio/effects.js"></script>
+    
+    <!-- UI -->
+    <script src="js/ui/input.js"></script>
+    
+    <!-- Ядро -->
+    <script src="js/core/ai.js"></script>
+    <script src="js/core/core.js"></script>
+    
+    <!-- Главный файл -->
+    <script src="js/main.js"></script>
+    
+    <!-- Тесты -->
+    <script src="js/tests/qa.js"></script>
+</body>
+</html>
+```
+
+---
+
+### **Задача 2: Создание файла qa.js (тестирование)**
+
+```javascript
+// js/tests/qa.js
+class QATests {
+    constructor() {
+        this.modules = [
+            { name: "GameConfig", check: () => window.gameConfig !== undefined },
+            { name: "GameBalance", check: () => window.gameBalance !== undefined },
+            { name: "GameState", check: () => window.gameState !== undefined },
+            { name: "AssetLoader", check: () => window.assetLoader !== undefined },
+            { name: "GameCamera", check: () => typeof GameCamera !== 'undefined' },
+            { name: "GameRenderer", check: () => typeof GameRenderer !== 'undefined' },
+            { name: "SoundManager", check: () => window.soundManager !== undefined },
+            { name: "EffectsManager", check: () => window.effectsManager !== undefined },
+            { name: "InputHandler", check: () => typeof InputHandler !== 'undefined' },
+            { name: "GameAI", check: () => typeof GameAI !== 'undefined' },
+            { name: "CoreGame", check: () => typeof CoreGame !== 'undefined' }
+        ];
+        
+        this.tests = [
+            { name: "Canvas exists", fn: () => document.getElementById('gameCanvas') !== null },
+            { name: "Canvas context", fn: () => document.getElementById('gameCanvas')?.getContext('2d') !== null },
+            { name: "GameState initialized", fn: () => window.gameState?.player !== undefined },
+            { name: "World has trees", fn: () => window.gameState?.world.trees.length > 0 },
+            { name: "World has berries", fn: () => window.gameState?.world.berries.length > 0 }
+        ];
+    }
+    
+    run() {
+        console.log("=" .repeat(50));
+        console.log("🔍 Running Integration & QA Tests");
+        console.log("=" .repeat(50));
+        
+        let modulePassed = 0;
+        let moduleFailed = 0;
+        
+        console.log("\n📦 MODULE CHECKS:");
+        this.modules.forEach(module => {
+            if (module.check()) {
+                console.log(`  ✅ ${module.name} - OK`);
+                modulePassed++;
+            } else {
+                console.error(`  ❌ ${module.name} - MISSING`);
+                moduleFailed++;
+            }
+        });
+        
+        console.log("\n🎮 FUNCTIONAL TESTS:");
+        let testPassed = 0;
+        let testFailed = 0;
+        
+        this.tests.forEach(test => {
+            if (test.fn()) {
+                console.log(`  ✅ ${test.name} - OK`);
+                testPassed++;
+            } else {
+                console.error(`  ❌ ${test.name} - FAILED`);
+                testFailed++;
+            }
+        });
+        
+        console.log("\n" + "=" .repeat(50));
+        console.log("📊 RESULTS:");
+        console.log(`  Modules: ${modulePassed} passed, ${moduleFailed} failed`);
+        console.log(`  Tests: ${testPassed} passed, ${testFailed} failed`);
+        console.log("=" .repeat(50));
+        
+        if (moduleFailed === 0 && testFailed === 0) {
+            console.log("🎉 ALL SYSTEMS OPERATIONAL! Game is ready!");
+        } else {
+            console.warn("⚠️ Some tests failed. Please check the errors above.");
+        }
+        
+        return { modulePassed, moduleFailed, testPassed, testFailed };
+    }
+}
+
+// Автоматический запуск тестов после загрузки страницы
+window.addEventListener('DOMContentLoaded', () => {
+    setTimeout(() => {
+        const qa = new QATests();
+        window.qaResults = qa.run();
+    }, 500);
+});
+
+console.log("🔬 QA Tests ready");
+```
+
+</details>
+
+
+</details>
+
+![divider](https://user-images.githubusercontent.com/73097560/115834477-dbab4500-a447-11eb-908a-139a6edaec5c.gif)
 
 
 
