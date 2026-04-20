@@ -3970,4 +3970,901 @@ console.log("🔬 QA Tests ready");
 ![divider](https://user-images.githubusercontent.com/73097560/115834477-dbab4500-a447-11eb-908a-139a6edaec5c.gif)
 
 
+> [!NOTE]
+> Обновлено 21.04.2026
+
+![Версия](https://img.shields.io/badge/версия-0.0.9-brightgreen)
+![js](https://img.shields.io/badge/javascript-yellow)
+![canvas](https://img.shields.io/badge/canvas-API-cyan)
+![assets](https://img.shields.io/badge/assets-PNG-orange)
+![audio](https://img.shields.io/badge/audio-MP3-blue)
+![refactoring](https://img.shields.io/badge/refactoring-structure-purple)
+
+
+---
+
+<details> <summary><strong>📁 Часть 9: Добавление функционала</strong></summary>
+
+## 🎯 **Цель этапа**
+
+### Добавить новые файлы в ту структуру что есть. В файлах будет расширенный функционал и нужные методы, классы и элементы для работоспособности игры.
+
+---
+
+## 📁 **Общие ссылки на скрипты в html для каждой команды**
+```html
+<!-- Добавить перед main.js каждый свою ссылку -->
+
+<script src="js/systems/CraftingSystem.js"></script>
+<script src="js/systems/AchievementSystem.js"></script>
+<script src="js/systems/ExperienceSystem.js"></script>
+<script src="js/systems/SaveSystem.js"></script>
+<script src="js/systems/VisualEffects.js"></script>
+<script src="js/systems/DayNightSystem.js"></script>
+<script src="js/main.js"></script>
+<script src="js/ui/minimap.js"></script>
+
+```
+
+
+---
+
+## 🎨 **Команда Assets & Graphics**
+
+<details>
+<summary><strong>📁 Развернуть задание для команды Graphics</strong></summary>
+
+### **Задача 1:**
+> Создать новый скрипт `graphics/visual.js` и класс в нем
+```javascript
+
+class VisualEffects {
+    constructor() {
+        this.particles = [];
+    }
+    // other methods
+}
+```
+> Добавить методы для эффектов после конструктора в тот же класс
+```javascript
+
+    addPickup(x, y) {
+        this.particles.push({ x, y, life: 0.5, type: 'pickup' });
+    }
+    
+    addHit(x, y) {
+        this.particles.push({ x, y, life: 0.3, type: 'hit' });
+    }
+```
+> добавить метод обновления и отрисовки эффектов
+```javascript
+     update(delta) {
+        for (let i = this.particles.length-1; i >= 0; i--) {
+            this.particles[i].life -= delta;
+            if (this.particles[i].life <= 0) this.particles.splice(i,1);
+        }
+    }
+    
+    draw(ctx, camera) {
+        for (let p of this.particles) {
+            const alpha = p.life / (p.type === 'pickup' ? 0.5 : 0.3);
+            const screenX = p.x - camera.x;
+            const screenY = p.y - camera.y;
+            
+            ctx.fillStyle = p.type === 'pickup' ? `rgba(255,215,0,${alpha})` : `rgba(255,0,0,${alpha})`;
+            ctx.beginPath();
+            ctx.arc(screenX, screenY, 15 * (1-alpha), 0, Math.PI*2);
+            ctx.fill();
+            
+            if (p.type === 'pickup') {
+                ctx.fillStyle = `rgba(255,215,0,${alpha})`;
+                ctx.font = `${16 + 10*(1-alpha)}px monospace`;
+                ctx.fillText("+", screenX-5, screenY-10);
+            }
+        }
+    }
+```
+---
+
+### **Задача 2: **
+> Создать новый скрипт `state/day-night.js` и класс в нем
+```javascript
+class DayNightSystem {
+    constructor() {
+        this.nightAlpha = 0;
+        this.stars = [];
+    }
+}
+```
+
+> Добавить метода инициализации звезд 
+```javascript
+    initStars() {
+        this.stars = [];
+        for (let i = 0; i < 50; i++) {
+            this.stars.push({ x: Math.random() * 800, y: Math.random() * 600 });
+        }
+    }
+```
+
+> Добавить методы обновления и отрисовки
+```javascript
+update(dayTimer, dayDuration) {
+        const isNight = dayTimer > dayDuration * 0.6;
+        if (isNight) {
+            const progress = (dayTimer - dayDuration * 0.6) / (dayDuration * 0.4);
+            this.nightAlpha = Math.min(0.7, progress * 0.7);
+        } else {
+            this.nightAlpha = 0;
+        }
+    }
+    
+    draw(ctx) {
+        if (this.nightAlpha > 0) {
+            ctx.fillStyle = `rgba(0, 0, 30, ${this.nightAlpha})`;
+            ctx.fillRect(0, 0, 800, 600);
+            
+            if (this.nightAlpha > 0.3 && this.stars.length > 0) {
+                for (let star of this.stars) {
+                    ctx.fillStyle = `rgba(255,255,200,${this.nightAlpha * 0.8})`;
+                    ctx.fillRect(star.x, star.y, 2, 2);
+                }
+            }
+        }
+    }
+```
+
+---
+
+### **Задача 3: **
+
+> Найти причину по которой не отрисовываются иконки здоровья и голода (вместо них квадраты).
+> Исправить причину из пункта выше или создать `issues` с меткой `bug fix` с описанием причины.
+> Найти в коде компоненты - кнопка рестарт, прогресс-бар здоровья и прогресс-бар голода - перенести их координаты выше к иконкам, кнопку к счетчику дней.
+
+---
+
+### **Задача 4: **
+
+> Открыть файл `ground.js` и полностью закрасить в мягкий приглушенный зеленый цвет.
+> Открыть файл `player.js` и исправить деффекты или полностью перезалить его.
+> Найти в скрипте место где для древесины (ресурс) установлена иконка и заменить на подходящую.
+
+</details>
+
+---
+
+## 🎼 **Команда Sound & Effects**
+
+<details>
+<summary><strong>📁 Развернуть задание для команды Sound</strong></summary>
+
+### **Задача 1: **
+> Протестировать звуки на работоспособность и загрузку.
+> Переформатировать звуки из `mp3` в формат `waw`, посмотреть еще различные форматы и их вес.
+> Заменить старые звуки на новые с такими же именами.
+
+---
+
+### **Задача 2:**
+
+> Перейти в файл `config.js` и форматы на звуках установить с `mp3` на `waw` или те которые будут актуальны после первого задания.
+> Протестировать все звуки и создать `issues` с отчетом по звукам и их состоянию с маткой (бадж) `task`.
+
+
+---
+
+### **Задача 3: **
+
+> Подумать какие звуки или музыка точно пригодятся в будущем.
+> Создать `issue` с перечислением нужных звуков на перспективу, добавить пару ссылок на сайты где их можно найти.
+
+
+---
+
+
+</details>
+
+---
+
+## 🎮 **Команда Game State & UI **
+
+<details>
+<summary><strong>📁 Развернуть задание для команды State & UI</strong></summary>
+
+### **Задача 1: **
+> Создать новый скрипт `state/achievement.js` и класс в нем
+
+```javascript
+// Система достижений
+class AchievementSystem {
+    constructor(gameState) {
+        this.gameState = gameState;
+        this.achievements = {
+            wood: { name: '🌲 Wood Master', required: 50, current: 0, done: false },
+            kills: { name: '⚔️ Slayer', required: 10, current: 0, done: false }
+        };
+        this.notification = null;
+        this.notifTimer = 0;
+    }
+}
+```
+> Добавить новые методы после конструктора
+```javascript
+   addWood(amount) {
+        if (!this.achievements.wood.done) {
+            this.achievements.wood.current += amount;
+            if (this.achievements.wood.current >= 50) {
+                this.unlock('wood');
+            }
+        }
+    }
+    
+    addKill() {
+        if (!this.achievements.kills.done) {
+            this.achievements.kills.current++;
+            if (this.achievements.kills.current >= 10) {
+                this.unlock('kills');
+            }
+        }
+    }
+```
+> Добавить методы обновления и отрисовки до закрытия класса
+```javascript
+    unlock(id) {
+        const ach = this.achievements[id];
+        ach.done = true;
+        this.notification = `🏆 ${ach.name}! +20 HP`;
+        this.notifTimer = 3;
+        this.gameState.healPlayer(20);
+    }
+    
+    update(delta) {
+        if (this.notifTimer > 0) {
+            this.notifTimer -= delta;
+            if (this.notifTimer <= 0) this.notification = null;
+        }
+    }
+    
+    draw(ctx) {
+        if (this.notification) {
+            ctx.fillStyle = "rgba(0,0,0,0.8)";
+            ctx.fillRect(200, 100, 400, 40);
+            ctx.fillStyle = "#ffd700";
+            ctx.font = "bold 14px monospace";
+            ctx.fillText(this.notification, 220, 125);
+        }
+    }
+```
+
+---
+
+### **Задача 2: **
+> Создать новый скрипт `state/craft.js` и класс в нем
+
+```javascript
+class CraftingSystem {
+    constructor(gameState, coreGame) {
+        this.gameState = gameState;
+        this.coreGame = coreGame;
+        this.menuOpen = false;
+    }
+}
+```
+
+>Добавить главный метод после конструктора
+
+```javascript
+craft(item) {
+        if (!this.gameState.gameActive) return false;
+        
+        if (item === 'spear' && this.gameState.player.wood >= 25) {
+            this.gameState.player.wood -= 25;
+            this.coreGame.attackDamage = 28;
+            this.showMsg("⚔️ Spear crafted! +8 damage");
+            return true;
+        }
+        if (item === 'heal' && this.gameState.player.wood >= 20) {
+            this.gameState.player.wood -= 20;
+            this.gameState.healPlayer(20);
+            this.showMsg("💚 +20 HP");
+            return true;
+        }
+        return false;
+    }
+```
+
+>Добавить вспомагательные методы 
+```javascript
+    showMsg(msg) {
+        if (this.coreGame.showNotification) this.coreGame.showNotification(msg);
+        else console.log(msg);
+    }
+    
+    toggleMenu() { 
+        this.menuOpen = !this.menuOpen;
+        this.showMsg(this.menuOpen ? "Crafting: 1-Spear(25), 2-Heal(20)" : "Crafting closed");
+    }
+```
+
+>Добавить метод отрисовки перед закрытием класса
+```javascript
+    draw(ctx) {
+        if (!this.menuOpen) return;
+        ctx.fillStyle = "rgba(0,0,0,0.9)";
+        ctx.fillRect(250, 150, 300, 200);
+        ctx.fillStyle = "#ffde9c";
+        ctx.font = "bold 20px monospace";
+        ctx.fillText("CRAFTING", 340, 190);
+        ctx.font = "14px monospace";
+        ctx.fillStyle = this.gameState.player.wood >= 25 ? "#4caf50" : "#888";
+        ctx.fillText("1. ⚔️ Spear (25 wood)", 270, 240);
+        ctx.fillStyle = this.gameState.player.wood >= 20 ? "#4caf50" : "#888";
+        ctx.fillText("2. 💚 Healing (20 wood)", 270, 280);
+        ctx.fillStyle = "#888";
+        ctx.font = "10px monospace";
+        ctx.fillText("Press C to close", 340, 330);
+    }
+    
+    handleKey(key) {
+        if (key === '1') this.craft('spear');
+        if (key === '2') this.craft('heal');
+    }
+```
+
+---
+
+### **Задача 3: **
+> Создать новый скрипт `state/expeirience.js` и класс в нем
+
+```javascript
+// Система опыта
+class ExperienceSystem {
+    constructor(gameState) {
+        this.gameState = gameState;
+        this.level = 1;
+        this.exp = 0;
+        this.expNeeded = 100;
+        this.levelUpMsg = null;
+        this.msgTimer = 0;
+    }
+}
+```
+
+> Добавить функциональные методы
+
+```javascript
+
+     addExp(amount) {
+        this.exp += amount;
+        while (this.exp >= this.expNeeded) {
+            this.levelUp();
+        }
+    }
+    
+    levelUp() {
+        this.exp -= this.expNeeded;
+        this.level++;
+        this.expNeeded = Math.floor(this.expNeeded * 1.5);
+        
+        this.gameState.player.maxHp = (this.gameState.player.maxHp || 100) + 10;
+        this.gameState.healPlayer(20);
+        
+        this.levelUpMsg = `🎉 LEVEL ${this.level}! +10 HP`;
+        this.msgTimer = 2;
+    }
+```
+
+> Добавить методы обновления и отрисовки
+
+```javascript
+
+    update(delta) {
+        if (this.msgTimer > 0) {
+            this.msgTimer -= delta;
+            if (this.msgTimer <= 0) this.levelUpMsg = null;
+        }
+    }
+    
+    draw(ctx, camera, playerX, playerY) {
+        if (this.levelUpMsg) {
+            const screenX = playerX - camera.x;
+            const screenY = playerY - camera.y - 50;
+            ctx.fillStyle = "#ffd700";
+            ctx.font = "bold 20px monospace";
+            ctx.fillText(this.levelUpMsg, screenX - 80, screenY);
+        }
+    }
+```
+
+---
+
+### **Задача 4: **
+```javascript
+
+> Продумать систему возможных улучшений и дополнительного функционала на будущее.
+> Создать `issue` с перечислением нужных в первую очередь и дополнительных событий и функций с маркером (бадж) `documentation`.
+```
+
+</details>
+
+---
+
+## 🤖 **Команда AI & Logic **
+
+<details>
+<summary><strong>📁 Развернуть задание для команды AI & Logic</strong></summary>
+
+### **Задача 1: **
+> Создать новый скрипт `ui/minimap.js` и класс в нем
+
+```javascript
+class MiniMap {
+    constructor(gameState, camera) {
+        this.gameState = gameState;
+        this.camera = camera;
+        this.width = 150;
+        this.height = 150;
+        this.x = 400;
+        this.y = 440;
+        this.scale = 0.06; // Масштаб: 2400 * 0.06 = 144px
+    }
+}
+```
+
+> Добавить метод отрисовки после конструктора
+
+```javascript
+draw(ctx) {
+        // Фон мини-карты
+        ctx.fillStyle = "rgba(0, 0, 0, 0.7)";
+        ctx.fillRect(this.x, this.y, this.width, this.height);
+        ctx.strokeStyle = "#ffde9c";
+        ctx.lineWidth = 2;
+        ctx.strokeRect(this.x, this.y, this.width, this.height);
+        
+        // Рисуем деревья (зеленые точки)
+        ctx.fillStyle = "#2d8a2c";
+        for (let tree of this.gameState.world.trees) {
+            const mapX = this.x + tree.x * this.scale;
+            const mapY = this.y + tree.y * this.scale;
+            if (mapX >= this.x && mapX <= this.x + this.width &&
+                mapY >= this.y && mapY <= this.y + this.height) {
+                ctx.fillRect(mapX, mapY, 2, 2);
+            }
+        }
+        
+        // Рисуем ягоды (красные точки)
+        ctx.fillStyle = "#cc3366";
+        for (let berry of this.gameState.world.berries) {
+            const mapX = this.x + berry.x * this.scale;
+            const mapY = this.y + berry.y * this.scale;
+            if (mapX >= this.x && mapX <= this.x + this.width &&
+                mapY >= this.y && mapY <= this.y + this.height) {
+                ctx.fillRect(mapX, mapY, 2, 2);
+            }
+        }
+        
+        // Рисуем врагов (красные кружки)
+        ctx.fillStyle = "#ff3333";
+        for (let enemy of this.gameState.enemies) {
+            const mapX = this.x + enemy.x * this.scale;
+            const mapY = this.y + enemy.y * this.scale;
+            if (mapX >= this.x && mapX <= this.x + this.width &&
+                mapY >= this.y && mapY <= this.y + this.height) {
+                ctx.beginPath();
+                ctx.arc(mapX, mapY, 3, 0, Math.PI * 2);
+                ctx.fill();
+            }
+        }
+        
+        // Рисуем игрока (желтый треугольник)
+        const playerX = this.x + this.gameState.player.x * this.scale;
+        const playerY = this.y + this.gameState.player.y * this.scale;
+        ctx.fillStyle = "#ffd700";
+        ctx.beginPath();
+        ctx.moveTo(playerX, playerY - 4);
+        ctx.lineTo(playerX - 3, playerY + 3);
+        ctx.lineTo(playerX + 3, playerY + 3);
+        ctx.fill();
+        
+        // Рисуем область видимости камеры (белая рамка)
+        const viewX = this.x + this.camera.x * this.scale;
+        const viewY = this.y + this.camera.y * this.scale;
+        const viewW = 800 * this.scale;
+        const viewH = 600 * this.scale;
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = 1;
+        ctx.strokeRect(viewX, viewY, viewW, viewH);
+        
+        // Текст "MAP"
+        ctx.fillStyle = "#ffde9c";
+        ctx.font = "8px monospace";
+        ctx.fillText("MAP", this.x + 5, this.y + 12);
+    }
+```
+
+---
+
+### **Задача 2: **
+> Продумать систему врагов на будущее, посмотреть какие враги (тип, параметры) существуют сейчас.
+> Протестировать врагов в бою, проследить их поведение через скрипты.
+> Создать `issue` с перечислением возможных дополнительных врагов с маркером (бадж) `documentation`.
+---
+
+### **Задача 3:**
+> Протестировать врагов в бою, проследить их поведение через скрипты.
+> Усилить одних врагов `серьезно` и других `чрезвычайно!` в скриптах.
+
+</details>
+
+---
+
+## 🔰 **Команда Core Mechanics **
+
+<details>
+<summary><strong>📁 Развернуть задание для команды Core</strong></summary>
+
+### **Задача 1**
+> Создать новый скрипт `core/saves.js` и класс в нем
+
+```javascript
+// Система сохранения
+class SaveSystem {
+    constructor(gameState, coreGame) {
+        this.gameState = gameState;
+        this.coreGame = coreGame;
+    }
+
+    showMsg(msg) {
+        if (this.coreGame.showNotification) this.coreGame.showNotification(msg);
+        else console.log(msg);
+    }
+}
+```
+
+> Добавить метод сохранения в локальное хранилище
+
+```javascript
+    save() {
+        const data = {
+            wood: this.gameState.player.wood,
+            day: this.gameState.day,
+            hp: this.gameState.player.hp,
+            hunger: this.gameState.player.hunger,
+            level: this.gameState.experience?.level || 1
+        };
+        localStorage.setItem('gameSave', JSON.stringify(data));
+        this.showMsg("💾 Game Saved!");
+    }
+```
+
+> Добавить метод загрузки сохранений 
+
+```javascript
+    load() {
+        const raw = localStorage.getItem('gameSave');
+        if (!raw) { 
+            this.showMsg("No save found!"); 
+            return false; 
+        }
+        
+        const data = JSON.parse(raw);
+        this.gameState.player.wood = data.wood;
+        this.gameState.day = data.day;
+        this.gameState.player.hp = data.hp;
+        this.gameState.player.hunger = data.hunger;
+        if (this.gameState.experience) this.gameState.experience.level = data.level;
+        
+        this.showMsg("📀 Game Loaded!");
+        return true;
+    }
+```
+
+---
+
+### **Задача 2: **
+> Перейти в файл `input.js` и добавить новые команды
+
+```javascript
+ // Добавить в метод handleKeydown класса InputHandler:
+ // НОВЫЕ КОМАНДЫ
+    if (e.key === 'c' || e.key === 'C') {
+        e.preventDefault();
+        if (this.coreGame.crafting) {
+            this.coreGame.crafting.toggleMenu();
+        }
+    }
+    
+    if (e.key === 's' || e.key === 'S') {
+        e.preventDefault();
+        if (this.coreGame.saveSystem) {
+            this.coreGame.saveSystem.save();
+        }
+    }
+    
+    if (e.key === 'l' || e.key === 'L') {
+        e.preventDefault();
+        if (this.coreGame.saveSystem) {
+            this.coreGame.saveSystem.load();
+        }
+    }
+    
+    // Обработка цифр для крафта
+    if (this.coreGame.crafting && this.coreGame.crafting.menuOpen) {
+        if (e.key === '1' || e.key === '2') {
+            e.preventDefault();
+            this.coreGame.crafting.handleKey(e.key);
+        }
+    }
+```
+
+---
+
+### **Задача 3: **
+> Перейти в файл `main.js` и заменить содержимое
+```javascript
+window.addEventListener('DOMContentLoaded', () => {
+    console.log("🎮 Starting Don't Starve Clone...");
+    
+    const camera = new GameCamera();
+    window.gameState.init();
+    camera.reset(window.gameState.player.x, window.gameState.player.y);
+    
+    const gameAI = new GameAI(window.gameState, window.gameBalance, window.gameConfig);
+    
+    window.soundManager.loadAll(window.gameConfig.sounds, () => {
+        console.log("✅ All sounds loaded!");
+    });
+    
+    window.assetLoader.loadAll(window.gameConfig.images, () => {
+        console.log("✅ All images loaded!");
+    });
+    
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    const renderer = new GameRenderer(ctx, camera);
+    
+    const coreGame = new CoreGame(
+        window.gameState, 
+        window.gameBalance, 
+        gameAI, 
+        window.effectsManager, 
+        window.soundManager, 
+        camera
+    );
+    
+    // ДОБАВИТЬ СИСТЕМЫ
+    coreGame.showNotification = (msg) => {
+        coreGame.notificationMsg = msg;
+        coreGame.notifTimer = 2;
+    };
+    
+    const visualEffects = new VisualEffects();
+    const dayNight = new DayNightSystem();
+    dayNight.initStars();
+    const experience = new ExperienceSystem(window.gameState);
+    const achievements = new AchievementSystem(window.gameState);
+    const crafting = new CraftingSystem(window.gameState, coreGame);
+    const saveSystem = new SaveSystem(window.gameState, coreGame);
+    
+    coreGame.visualEffects = visualEffects;
+    coreGame.dayNight = dayNight;
+    window.gameState.experience = experience;
+    window.gameState.achievements = achievements;
+    coreGame.crafting = crafting;
+    coreGame.saveSystem = saveSystem;
+    
+    // ПАТЧИ МЕТОДОВ
+    const originalGather = coreGame.gather;
+    coreGame.gather = function() {
+        const result = originalGather.call(this);
+        if (result && this.visualEffects) {
+            const trees = this.gameState.getTreesInRange(this.gameState.player.x, this.gameState.player.y, 55);
+            if (trees[0]) this.visualEffects.addPickup(trees[0].x, trees[0].y);
+        }
+        return result;
+    };
+    
+    const originalAttack = coreGame.attack;
+    coreGame.attack = function() {
+        const nearest = this.gameAI.findNearestEnemy(this.gameState.player.x, this.gameState.player.y, 60);
+        const result = originalAttack.call(this);
+        if (result && nearest && this.visualEffects) {
+            this.visualEffects.addHit(nearest.x, nearest.y);
+        }
+        return result;
+    };
+    
+    const originalDamageEnemy = gameAI.damageEnemy;
+    gameAI.damageEnemy = function(enemy, damage) {
+        const wasAlive = enemy && enemy.hp > 0;
+        const result = originalDamageEnemy.call(this, enemy, damage);
+        if (wasAlive && enemy && enemy.hp <= 0 && window.gameState) {
+            if (window.gameState.experience) window.gameState.experience.addExp(25);
+            if (window.gameState.achievements) window.gameState.achievements.addKill();
+        }
+        return result;
+    };
+    
+    const originalAddWood = window.gameState.addWood;
+    window.gameState.addWood = function(amount) {
+        originalAddWood.call(this, amount);
+        if (this.achievements) this.achievements.addWood(amount);
+    };
+    
+    const inputHandler = new InputHandler(canvas, camera, coreGame);
+    coreGame.start();
+    
+    let lastTimestamp = 0;
+    
+    function animate(timestamp) {
+        if (lastTimestamp === 0) {
+            lastTimestamp = timestamp;
+            requestAnimationFrame(animate);
+            return;
+        }
+        
+        let delta = Math.min(0.033, (timestamp - lastTimestamp) / 1000);
+        
+        if (delta > 0.01) {
+            coreGame.update(delta);
+            
+            // ОБНОВЛЕНИЕ СИСТЕМ
+            if (coreGame.visualEffects) coreGame.visualEffects.update(delta);
+            if (coreGame.dayNight && coreGame.gameState) {
+                coreGame.dayNight.update(coreGame.gameState.dayTimer, coreGame.gameBalance.DAY_DURATION);
+            }
+            if (coreGame.gameState.experience) coreGame.gameState.experience.update(delta);
+            if (coreGame.gameState.achievements) coreGame.gameState.achievements.update(delta);
+            if (coreGame.notifTimer) {
+                coreGame.notifTimer -= delta;
+                if (coreGame.notifTimer <= 0) coreGame.notificationMsg = null;
+            }
+        }
+        
+        lastTimestamp = timestamp;
+        coreGame.render(renderer);
+        
+        // ОТРИСОВКА СИСТЕМ
+        if (coreGame.dayNight) coreGame.dayNight.draw(renderer.ctx);
+        if (coreGame.visualEffects) coreGame.visualEffects.draw(renderer.ctx, camera);
+        if (coreGame.gameState.experience) {
+            coreGame.gameState.experience.draw(renderer.ctx, camera, coreGame.gameState.player.x, coreGame.gameState.player.y);
+        }
+        if (coreGame.gameState.achievements) coreGame.gameState.achievements.draw(renderer.ctx);
+        if (coreGame.crafting) coreGame.crafting.draw(renderer.ctx);
+        if (coreGame.notificationMsg) {
+            renderer.ctx.fillStyle = "rgba(0,0,0,0.8)";
+            renderer.ctx.fillRect(250, 500, 300, 40);
+            renderer.ctx.fillStyle = "#ffde9c";
+            renderer.ctx.font = "14px monospace";
+            renderer.ctx.fillText(coreGame.notificationMsg, 270, 525);
+        }
+        
+        requestAnimationFrame(animate);
+    }
+    
+    requestAnimationFrame(animate);
+    console.log("✅ Game initialized with upgrades!");
+});
+```
+> В `main.js` добавить в нужный участок работу с миникартой
+```javascript
+// Добавить после создания coreGame, перед inputHandler:
+
+// Создаем мини-карту
+const minimap = new MiniMap(window.gameState, camera);
+coreGame.minimap = minimap;
+
+// В функции animate, после отрисовки всех систем, добавить:
+if (coreGame.minimap) coreGame.minimap.draw(renderer.ctx);
+```
+
+> В `renderer.js` добавить в конец перед закрытием класса 
+```javascript
+// Добавить в класс GameRenderer
+    drawMiniMap(gameState, camera) {
+        const mapWidth = 150;
+        const mapHeight = 150;
+        const mapX = 630;
+        const mapY = 440;
+        const scale = 0.06;
+        
+        // Фон
+        this.ctx.fillStyle = "rgba(0, 0, 0, 0.7)";
+        this.ctx.fillRect(mapX, mapY, mapWidth, mapHeight);
+        this.ctx.strokeStyle = "#ffde9c";
+        this.ctx.lineWidth = 2;
+        this.ctx.strokeRect(mapX, mapY, mapWidth, mapHeight);
+        
+        // Деревья
+        this.ctx.fillStyle = "#2d8a2c";
+        for (let tree of gameState.world.trees) {
+            const mx = mapX + tree.x * scale;
+            const my = mapY + tree.y * scale;
+            if (mx >= mapX && mx <= mapX + mapWidth && my >= mapY && my <= mapY + mapHeight) {
+                this.ctx.fillRect(mx, my, 2, 2);
+            }
+        }
+        
+        // Ягоды
+        this.ctx.fillStyle = "#cc3366";
+        for (let berry of gameState.world.berries) {
+            const mx = mapX + berry.x * scale;
+            const my = mapY + berry.y * scale;
+            if (mx >= mapX && mx <= mapX + mapWidth && my >= mapY && my <= mapY + mapHeight) {
+                this.ctx.fillRect(mx, my, 2, 2);
+            }
+        }
+        
+        // Враги
+        this.ctx.fillStyle = "#ff3333";
+        for (let enemy of gameState.enemies) {
+            const mx = mapX + enemy.x * scale;
+            const my = mapY + enemy.y * scale;
+            if (mx >= mapX && mx <= mapX + mapWidth && my >= mapY && my <= mapY + mapHeight) {
+                this.ctx.beginPath();
+                this.ctx.arc(mx, my, 3, 0, Math.PI * 2);
+                this.ctx.fill();
+            }
+        }
+        
+        // Игрок
+        const px = mapX + gameState.player.x * scale;
+        const py = mapY + gameState.player.y * scale;
+        this.ctx.fillStyle = "#ffd700";
+        this.ctx.beginPath();
+        this.ctx.moveTo(px, py - 4);
+        this.ctx.lineTo(px - 3, py + 3);
+        this.ctx.lineTo(px + 3, py + 3);
+        this.ctx.fill();
+        
+        // Область видимости
+        const vx = mapX + camera.x * scale;
+        const vy = mapY + camera.y * scale;
+        this.ctx.strokeStyle = "#ffffff";
+        this.ctx.lineWidth = 1;
+        this.ctx.strokeRect(vx, vy, 800 * scale, 600 * scale);
+        
+        // Надпись
+        this.ctx.fillStyle = "#ffde9c";
+        this.ctx.font = "8px monospace";
+        this.ctx.fillText("MINIMAP", mapX + 5, mapY + 12);
+    }
+```
+
+> В `ui.js` добавить отрисовку карты в метод общей отрисовки 
+```javascript
+// В конце метода drawUI() добавить:
+this.drawMiniMap(window.gameState, this.camera);
+```
+
+
+</details>
+
+---
+
+## 💼 **Команда Integration & QA **
+
+<details>
+<summary><strong>📁 Развернуть задание для команды QA</strong></summary>
+
+### **Задача 1:**
+
+> Создать `issue` с маркером (бадж) `task` & `features` с чек-боксом и описанием каждой задачи для всех команд.
+> Сообщить о необходимости заполнить чек-боксы по задачам в `discussions`.
+> Проследить за правильным распределением ссылок в html файле. 
+> Починить ссылки если есть необходимость.
+
+---
+
+</details>
+
+---
+
+
+![divider](https://user-images.githubusercontent.com/73097560/115834477-dbab4500-a447-11eb-908a-139a6edaec5c.gif)
+
+
 
